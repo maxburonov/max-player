@@ -319,39 +319,6 @@ struct VideoMenus: View {
 func keyName(_ k: Int) -> String { String(cString: mc_key_name(Int32(k))) }
 func keyCamelot(_ k: Int) -> String { String(cString: mc_key_camelot(Int32(k))) }
 
-/// The system colours to choose the waveform colour from.
-struct ColorPicker16: View {
-    @EnvironmentObject var player: PlayerController
-    @AppStorage(K.waveColor) private var waveColor = WaveColor.blue
-    @AppStorage(K.colorPerTrack) private var perTrack = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Waveform colour").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
-                Spacer()
-                Text(WaveColor.names[player.waveColorIndex]).font(.system(size: 12, weight: .medium))
-            }
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(24), spacing: 8), count: 7), spacing: 8) {
-                ForEach(0..<WaveColor.count, id: \.self) { i in
-                    Circle().fill(WaveColor.color(i)).frame(width: 24, height: 24)
-                        .overlay(Circle().strokeBorder(.white, lineWidth: player.waveColorIndex == i ? 2 : 0).padding(-3))
-                        .onTapGesture {
-                            if perTrack, let c = player.current { player.setColor(i, for: [c]) } else { waveColor = i }
-                        }
-                        .help(WaveColor.names[i])
-                }
-            }
-            Toggle("A colour for every track", isOn: $perTrack).toggleStyle(.checkbox).font(.system(size: 12))
-            if let c = player.current, player.meta[c.path]?.color != nil {
-                Button("Use the automatic colour for this track") { player.setColor(nil, for: [c]) }.controlSize(.small)
-            }
-        }
-        .padding(14)
-        .frame(width: 280)
-    }
-}
-
 /// Times and markers under the waveform.
 struct TimeRow: View {
     @EnvironmentObject var player: PlayerController

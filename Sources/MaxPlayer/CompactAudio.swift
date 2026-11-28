@@ -8,7 +8,6 @@ struct CompactAudioView: View {
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var ui: UIState
     @AppStorage(K.showLoudness) private var showLoudness = true
-    @LocalState private var showColors = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -28,35 +27,21 @@ struct CompactAudioView: View {
                     if player.current != nil { LevelMeter().frame(height: 50) }
                 }
                 MarkerBar()
-                TransportButtons(playSize: 58)
-                HStack(spacing: 8) {
+                TransportButtons(playSize: 66, iconSize: 20, glow: true)
+                HStack(spacing: 9) {
                     LoopMenu()
                     SpeedChip()
                     if !player.isVideo { MonitorMenu() }
                     SleepButton()
-                    if player.current != nil { colorButton }
                 }
                 HStack(spacing: 8) {
-                    VolumeControl(width: 140)
-                    Spacer(minLength: 0)
+                    VolumeControl(width: nil)
                     OutputButton(maxWidth: 170)
                 }
             }
             .padding(.horizontal, 30)
             .padding(.bottom, 20)
         }
-    }
-
-    private var colorButton: some View {
-        Button { showColors.toggle() } label: {
-            Circle().fill(player.accent).frame(width: 16, height: 16)
-                .overlay(Circle().strokeBorder(.white.opacity(0.5), lineWidth: 1))
-                .frame(width: 30, height: 30)
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .help("Waveform colour")
-        .popover(isPresented: $showColors, arrowEdge: .top) { ColorPicker16().environmentObject(player) }
     }
 
     private var nowPlaying: some View {
