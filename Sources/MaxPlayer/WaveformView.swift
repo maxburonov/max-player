@@ -93,8 +93,8 @@ final class WaveformNSView: NSView {
                 ctx.fill(CGRect(x: 0, y: mid - thin, width: w, height: thin * 2))
                 continue
             }
-            // Two layers, like a mastering meter: the faint outline is the peaks, the solid body is the RMS.
-            // A loud master is a flat block when only the peaks are drawn; the body shows where it breathes.
+            // The shape is the RMS body, not the raw peaks: a loud master is a flat block when only peaks are drawn,
+            // the body shows where the music breathes. (Without RMS data the peaks are drawn.)
             let hasRMS = p.rmsColumns(from: t0, to: t1, columns: cols, channel: channel, into: &rm)
             let outline = CGMutablePath()
             outline.move(to: CGPoint(x: 0, y: mid - max(CGFloat(mx[0]) * amp, thin)))
@@ -119,25 +119,13 @@ final class WaveformNSView: NSView {
                 b.closeSubpath()
                 body = b
             }
-            let hasBody = hasRMS
-            // not yet played: outline faint, body stronger
-            ctx.addPath(outline)
-            ctx.setFillColor(NSColor.labelColor.withAlphaComponent(hasBody ? 0.12 : 0.24).cgColor)
+            // not yet played: the body in a soft grey; the played part in the colour
+            ctx.addPath(body)
+            ctx.setFillColor(NSColor.labelColor.withAlphaComponent(0.3).cgColor)
             ctx.fillPath()
-            if hasBody {
-                ctx.addPath(body)
-                ctx.setFillColor(NSColor.labelColor.withAlphaComponent(0.34).cgColor)
-                ctx.fillPath()
-            }
             if px > 0 {
-                // played part: the outline in a light tint of the colour, the body in the colour itself
                 ctx.saveGState()
                 ctx.clip(to: CGRect(x: 0, y: top, width: min(w, px), height: laneH))
-                if hasBody {
-                    ctx.addPath(outline)
-                    ctx.setFillColor(color.withAlphaComponent(0.38).cgColor)
-                    ctx.fillPath()
-                }
                 ctx.addPath(body)
                 ctx.setFillColor(color.cgColor)
                 ctx.fillPath()
