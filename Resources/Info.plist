@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key><string>Max Player</string>
+    <key>CFBundleDisplayName</key><string>Max Player</string>
+    <key>CFBundleIdentifier</key><string>uz.max.player</string>
+    <key>CFBundleExecutable</key><string>MaxPlayer</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>0.1.0</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key><string>Audio</string>
+            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array><string>public.audio</string></array>
+            <key>CFBundleTypeExtensions</key>
+            <array>
+                <string>wav</string><string>aif</string><string>aiff</string><string>caf</string><string>flac</string><string>mp3</string>
+                <string>m4a</string><string>aac</string><string>ogg</string><string>oga</string><string>opus</string><string>wma</string>
+                <string>ape</string><string>wv</string><string>mka</string><string>dsf</string><string>dff</string><string>ac3</string>
+            </array>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key><string>Video</string>
+            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array><string>public.movie</string></array>
+            <key>CFBundleTypeExtensions</key>
+            <array>
+                <string>mp4</string><string>m4v</string><string>mov</string><string>mkv</string><string>webm</string><string>avi</string>
+                <string>wmv</string><string>flv</string><string>ts</string><string>mpg</string><string>mpeg</string><string>3gp</string>
+            </array>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key><string>Folder</string>
+            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>LSHandlerRank</key><string>None</string>
+            <key>LSItemContentTypes</key>
+            <array><string>public.folder</string></array>
+        </dict>
+    </array>
+</dict>
+</plist>

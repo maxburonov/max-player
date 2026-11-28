@@ -1,0 +1,55 @@
+# Max Player
+
+A universal audio and video player for macOS (14 or newer) with real waveforms, made for people who work with music.
+
+## Build
+
+Double-click **`Build Max Player.command`**. It runs the core tests, builds the app with Swift (Xcode command line tools),
+puts `Max Player.app` and a zip into `build/`, and opens the app.
+
+`ffmpeg` is optional but recommended (`brew install ffmpeg`): macOS itself plays WAV, AIFF, CAF, FLAC, MP3, AAC/M4A, MP4 and MOV;
+ffmpeg adds MKV, WebM, AVI, OGG, Opus, WMA, APE and others, and is used for converting and for writing tags.
+
+## What it does
+
+- Plays audio and video; playlists in tabs; drag files or folders in; opens from Finder ("Open With").
+- Waveform: one smooth shape with the true min/max of every screen pixel. Click or drag to seek, Shift-drag to loop,
+  scroll or pinch to zoom, double-click to see the whole file. 16 colours (the track colours of Max Studio), per track if wanted.
+- A–B loop (snaps to zero crossings), markers that stay with the file, loop export as WAV (16 / 24 / 32-bit float).
+- A/B comparison of two files at the same position with loudness match (Tab switches).
+- Monitor: Stereo, Mono, Left, Right, Side.
+- Loudness of every file: integrated LUFS (ITU-R BS.1770-4), true peak, loudness range, clipped places marked in red.
+- Tempo (BPM) and key (with Camelot code) for every file; search by name, artist, BPM or key.
+- Speed 25–400% with or without keeping the pitch; pitch ±12 semitones.
+- 10-band equalizer with presets; volume normalization to a LUFS target.
+- Gapless playback and crossfade; the device can follow the sample rate of the file; exclusive device access.
+- Converter (WAV, AIFF, FLAC, ALAC, MP3, AAC, OGG, Opus), audio out of videos, tag and cover editing.
+- Watched folders: new files in a folder appear in its playlist.
+- Video: audio waveform under the picture, frame stepping, snapshots, subtitle and audio track choice, Picture in Picture.
+- Mini player, sleep timer, media keys, editable keyboard shortcuts, update check from GitHub releases.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `Sources/MaxCore` | Portable C++17 core with a C API: peaks, loudness, tempo, key, WAV writing, the real-time render. No platform code. |
+| `Sources/MaxPlayer` | The macOS app (Swift, SwiftUI + AppKit, AVFoundation, Core Audio). |
+| `Tests` | Core tests: `Tests/run_core_tests.sh` (unit tests, and reference tests against ffmpeg's EBU R128 meter when ffmpeg and numpy are present). |
+| `tools/mccli.cpp` | Small command line analyser used by the tests. |
+| `Resources` | `Info.plist`, app icon. |
+
+## How audio reaches the output
+
+A file is decoded once into a memory-mapped float cache (deleted when the file closes). The core renders from it:
+with volume at maximum, speed 100%, pitch 0, equalizer and normalization off and the monitor on Stereo, the samples are
+passed through unchanged. Video sound is played by AVPlayer (the equalizer, monitor modes and pitch do not apply to videos).
+
+## Known limits of 0.1.0
+
+- No Quick Look extension (that needs an Xcode project with an app-extension target).
+- Separate `.srt` subtitle files are not read; subtitles inside the video file are.
+- An update is downloaded to Downloads; replacing the app is done by hand.
+- Files with more than two channels are mixed down to stereo.
+- A/B comparison needs two files with the same sample rate.
+- Tag editing does nothing for raw `.aac` (ADTS) files; covers can be written to MP3, M4A and FLAC.
+- English interface only.
