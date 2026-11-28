@@ -48,6 +48,16 @@ static void testPeaks() {
     // past the end = silence, never garbage
     mc_peaks_query(p, d.data(), N - 500, N + 500, 2, 0, mn, mx);
     NEAR(mn[1], 0, 0); NEAR(mx[1], 0, 0);
+    // RMS: channel 1 is a constant 0.25, so its RMS is 0.25 everywhere; channel 0 is 0.5 * sine, RMS about 0.354
+    float rms[100];
+    mc_peaks_query_rms(p, nullptr, 0, N, 100, 1, rms);
+    NEAR(rms[10], 0.25f, 1e-4); NEAR(rms[90], 0.25f, 1e-4);
+    mc_peaks_query_rms(p, nullptr, 0, N, 100, 0, rms);
+    NEAR(rms[40], 0.5f * 0.70710678f, 0.02);
+    mc_peaks_query_rms(p, d.data(), 50000, 50010, 10, 1, rms);
+    NEAR(rms[3], 0.25f, 1e-6);
+    mc_peaks_query_rms(p, d.data(), N - 500, N + 500, 2, 0, rms);
+    NEAR(rms[1], 0, 0);
     mc_peaks_free(p);
 }
 

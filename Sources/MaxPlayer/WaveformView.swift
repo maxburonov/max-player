@@ -16,6 +16,7 @@ final class WaveformNSView: NSView {
     private var trackID: UUID?
     private var mn: [Float] = []
     private var mx: [Float] = []
+    private var rm: [Float] = []
     private var loopAnchor: Double?
     private var menuTime: Double = 0
 
@@ -66,7 +67,7 @@ final class WaveformNSView: NSView {
         let (t0, t1) = range
         let scale = window?.backingScaleFactor ?? 2
         let cols = max(2, Int(w * scale))
-        if mn.count != cols { mn = [Float](repeating: 0, count: cols); mx = [Float](repeating: 0, count: cols) }
+        if mn.count != cols { mn = [Float](repeating: 0, count: cols); mx = [Float](repeating: 0, count: cols); rm = [Float](repeating: 0, count: cols) }
         let rest = NSColor.labelColor.withAlphaComponent(0.24).cgColor
         let pos = p.clock.position
         let px = x(of: pos)
@@ -92,23 +93,52 @@ final class WaveformNSView: NSView {
                 ctx.fill(CGRect(x: 0, y: mid - thin, width: w, height: thin * 2))
                 continue
             }
-            let path = CGMutablePath()
-            path.move(to: CGPoint(x: 0, y: mid - max(CGFloat(mx[0]) * amp, thin)))
+            // Two layers, like a mastering meter: the faint outline is the peaks, the solid body is the RMS.
+            // A loud master is a flat block when only the peaks are drawn; the body shows where it breathes.
+            let hasRMS = p.rmsColumns(from: t0, to: t1, columns: cols, channel: channel, into: &rm)
+            let outline = CGMutablePath()
+            outline.move(to: CGPoint(x: 0, y: mid - max(CGFloat(mx[0]) * amp, thin)))
             for i in 1..<cols {
-                path.addLine(to: CGPoint(x: CGFloat(i) / scale, y: mid - max(CGFloat(mx[i]) * amp, thin)))
+                outline.addLine(to: CGPoint(x: CGFloat(i) / scale, y: mid - max(CGFloat(mx[i]) * amp, thin)))
             }
             for i in stride(from: cols - 1, through: 0, by: -1) {
-                path.addLine(to: CGPoint(x: CGFloat(i) / scale, y: mid - min(CGFloat(mn[i]) * amp, -thin)))
+                outline.addLine(to: CGPoint(x: CGFloat(i) / scale, y: mid - min(CGFloat(mn[i]) * amp, -thin)))
             }
-            path.closeSubpath()
-            ctx.addPath(path)
-            ctx.setFillColor(rest)
+            outline.closeSubpath()
+
+            var body = outline
+            if hasRMS {
+                // the body is drawn a little larger than the true RMS (x1.5, never past the peaks) so quiet music stays readable
+                let g: Float = 1.5
+                let b = CGMutablePath()
+                func bodyTop(_ i: Int) -> CGFloat { mid - max(CGFloat(min(mx[i], rm[i] * g)) * amp, thin) }
+                func bodyBottom(_ i: Int) -> CGFloat { mid + max(CGFloat(min(-mn[i], rm[i] * g)) * amp, thin) }
+                b.move(to: CGPoint(x: 0, y: bodyTop(0)))
+                for i in 1..<cols { b.addLine(to: CGPoint(x: CGFloat(i) / scale, y: bodyTop(i))) }
+                for i in stride(from: cols - 1, through: 0, by: -1) { b.addLine(to: CGPoint(x: CGFloat(i) / scale, y: bodyBottom(i))) }
+                b.closeSubpath()
+                body = b
+            }
+            let hasBody = hasRMS
+            // not yet played: outline faint, body stronger
+            ctx.addPath(outline)
+            ctx.setFillColor(NSColor.labelColor.withAlphaComponent(hasBody ? 0.12 : 0.24).cgColor)
             ctx.fillPath()
+            if hasBody {
+                ctx.addPath(body)
+                ctx.setFillColor(NSColor.labelColor.withAlphaComponent(0.34).cgColor)
+                ctx.fillPath()
+            }
             if px > 0 {
-                // played part: one clean colour
+                // played part: the outline in a light tint of the colour, the body in the colour itself
                 ctx.saveGState()
                 ctx.clip(to: CGRect(x: 0, y: top, width: min(w, px), height: laneH))
-                ctx.addPath(path)
+                if hasBody {
+                    ctx.addPath(outline)
+                    ctx.setFillColor(color.withAlphaComponent(0.38).cgColor)
+                    ctx.fillPath()
+                }
+                ctx.addPath(body)
                 ctx.setFillColor(color.cgColor)
                 ctx.fillPath()
                 ctx.restoreGState()

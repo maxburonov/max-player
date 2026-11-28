@@ -23,6 +23,10 @@ int64_t   mc_peaks_frames(mc_peaks*);
 void      mc_peaks_query(mc_peaks*, const float* samples, int64_t start, int64_t end,
                          int buckets, int channel, float* outMin, float* outMax);
 
+// RMS (root of the mean square, all chosen channels together) of the same columns; the body of the waveform.
+void      mc_peaks_query_rms(mc_peaks*, const float* samples, int64_t start, int64_t end,
+                             int buckets, int channel, float* outRms);
+
 // ---------------------------------------------------------------- loudness
 typedef struct {
     double integratedLUFS;   // -inf (as -200) when silent

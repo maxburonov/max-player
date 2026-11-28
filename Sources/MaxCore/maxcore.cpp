@@ -20,15 +20,17 @@ struct mc_peaks {
     int ch = 2;
     std::mutex m;
     std::vector<float> mn, mx;          // completed buckets, ch values each
+    std::vector<float> sq;              // sum of squares per completed bucket, ch values each
     int64_t frames = 0;
     float curMin[8], curMax[8];
+    double curSq[8];
     int curCount = 0;
 };
 
 mc_peaks* mc_peaks_create(int channels) {
     auto* p = new mc_peaks();
     p->ch = std::max(1, std::min(8, channels));
-    for (int c = 0; c < 8; ++c) { p->curMin[c] = 0; p->curMax[c] = 0; }
+    for (int c = 0; c < 8; ++c) { p->curMin[c] = 0; p->curMax[c] = 0; p->curSq[c] = 0; }
     return p;
 }
 void mc_peaks_free(mc_peaks* p) { delete p; }
@@ -39,13 +41,14 @@ void mc_peaks_append(mc_peaks* p, const float* d, int64_t frames) {
     const int ch = p->ch;
     for (int64_t i = 0; i < frames; ++i) {
         const float* f = d + i * ch;
-        if (p->curCount == 0) for (int c = 0; c < ch; ++c) { p->curMin[c] = f[c]; p->curMax[c] = f[c]; }
+        if (p->curCount == 0) for (int c = 0; c < ch; ++c) { p->curMin[c] = f[c]; p->curMax[c] = f[c]; p->curSq[c] = 0; }
         else for (int c = 0; c < ch; ++c) {
             if (f[c] < p->curMin[c]) p->curMin[c] = f[c];
             if (f[c] > p->curMax[c]) p->curMax[c] = f[c];
         }
+        for (int c = 0; c < ch; ++c) p->curSq[c] += (double)f[c] * f[c];
         if (++p->curCount == MC_PEAK_BASE) {
-            for (int c = 0; c < ch; ++c) { p->mn.push_back(p->curMin[c]); p->mx.push_back(p->curMax[c]); }
+            for (int c = 0; c < ch; ++c) { p->mn.push_back(p->curMin[c]); p->mx.push_back(p->curMax[c]); p->sq.push_back((float)p->curSq[c]); }
             p->curCount = 0;
         }
     }
@@ -99,6 +102,46 @@ void mc_peaks_query(mc_peaks* p, const float* samples, int64_t start, int64_t en
         }
         outMin[b] = any ? lo : 0.0f;
         outMax[b] = any ? hi : 0.0f;
+    }
+}
+
+void mc_peaks_query_rms(mc_peaks* p, const float* samples, int64_t start, int64_t end,
+                        int buckets, int channel, float* outRms) {
+    if (!p || buckets <= 0 || !outRms) return;
+    std::lock_guard<std::mutex> g(p->m);
+    const int ch = p->ch;
+    const int c0 = (channel < 0 || channel >= ch) ? 0 : channel;
+    const int c1 = (channel < 0 || channel >= ch) ? ch : channel + 1;
+    const int64_t total = p->frames;
+    const int64_t done = (int64_t)(p->sq.size() / (size_t)ch);
+    const double span = (double)(end - start) / (double)buckets;
+    for (int b = 0; b < buckets; ++b) {
+        int64_t f0 = start + (int64_t)std::floor(span * b);
+        int64_t f1 = start + (int64_t)std::floor(span * (b + 1));
+        if (f1 <= f0) f1 = f0 + 1;
+        if (f0 < 0) f0 = 0;
+        if (f1 > total) f1 = total;
+        double sum = 0; int64_t n = 0;
+        if (f1 > f0) {
+            const bool direct = samples && (f1 - f0) < 2 * MC_PEAK_BASE;
+            if (direct) {
+                for (int64_t i = f0; i < f1; ++i)
+                    for (int c = c0; c < c1; ++c) { double v = samples[i * ch + c]; sum += v * v; }
+                n = f1 - f0;
+            } else {
+                int64_t k0 = f0 / MC_PEAK_BASE, k1 = (f1 + MC_PEAK_BASE - 1) / MC_PEAK_BASE;
+                for (int64_t k = k0; k < k1; ++k) {
+                    int64_t cnt = MC_PEAK_BASE;
+                    for (int c = c0; c < c1; ++c) {
+                        if (k < done) sum += p->sq[(size_t)(k * ch + c)];
+                        else if (k == done && p->curCount > 0) { sum += p->curSq[c]; cnt = p->curCount; }
+                        else { cnt = 0; break; }
+                    }
+                    n += cnt;
+                }
+            }
+        }
+        outRms[b] = n > 0 ? (float)std::sqrt(sum / ((double)n * (double)(c1 - c0))) : 0.0f;
     }
 }
 

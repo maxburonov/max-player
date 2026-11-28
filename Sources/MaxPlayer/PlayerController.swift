@@ -1109,6 +1109,14 @@ final class PlayerController: ObservableObject {
         mc_peaks_query(a.peaks, a.ptr, f0, max(f0 + 1, f1), Int32(columns), Int32(channel), &mn, &mx)
         return true
     }
+
+    /// RMS of the same columns (the solid body of the waveform).
+    func rmsColumns(from t0: Double, to t1: Double, columns: Int, channel: Int, into rms: inout [Float]) -> Bool {
+        guard let a = audio, columns > 0, rms.count >= columns else { return false }
+        let f0 = Int64(t0 * a.sampleRate), f1 = Int64(t1 * a.sampleRate)
+        mc_peaks_query_rms(a.peaks, a.ptr, f0, max(f0 + 1, f1), Int32(columns), Int32(channel), &rms)
+        return true
+    }
 }
 
 /// Watches a folder for new files (kqueue on the folder itself; sub-folders are picked up on the next change or launch).
