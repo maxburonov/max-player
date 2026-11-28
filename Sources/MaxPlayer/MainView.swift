@@ -23,16 +23,16 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .updates: return "arrow.down.circle.fill"
         }
     }
-    var colorIndex: Int {
+    var colorIndex: Int {                      // index into WaveColor
         switch self {
-        case .general: return 14
-        case .playback: return 4
+        case .general: return 12
+        case .playback: return 3
         case .output: return 7
         case .equalizer: return 1
         case .waveform: return 9
         case .video: return 6
-        case .library: return 12
-        case .shortcuts: return 13
+        case .library: return 11
+        case .shortcuts: return 8
         case .appearance: return 10
         case .mini: return 5
         case .updates: return 0
@@ -58,6 +58,7 @@ final class UIState: ObservableObject {
     @Published var sheet: ActiveSheet?
     @Published var showSearch = false
     @Published var showListInVideo = false
+    @Published var showList = false                  // audio window: the playlist instead of the cover
 }
 
 final class MainWindow {
@@ -69,14 +70,15 @@ final class MainWindow {
     func applyMode(video: Bool) {
         guard let w = window, !w.styleMask.contains(.fullScreen) else { lastVideoMode = video; return }
         let d = UserDefaults.standard
-        func key(_ v: Bool) -> String { v ? "windowSizeVideo" : "windowSizeAudio" }
+        func key(_ v: Bool) -> String { v ? "windowSizeVideo" : "windowSizeAudioCompact" }
         if let last = lastVideoMode {
             if last == video { return }
             d.set(NSStringFromSize(w.frame.size), forKey: key(last))          // remember the size of the mode we leave
         }
         lastVideoMode = video
-        var size = video ? NSSize(width: 1280, height: 760) : NSSize(width: 900, height: 600)
-        if let s = d.string(forKey: key(video)) { let saved = NSSizeFromString(s); if saved.width >= 600, saved.height >= 400 { size = saved } }
+        var size = video ? NSSize(width: 1280, height: 760) : NSSize(width: 440, height: 700)
+        let least = video ? NSSize(width: 600, height: 400) : NSSize(width: 380, height: 560)
+        if let s = d.string(forKey: key(video)) { let saved = NSSizeFromString(s); if saved.width >= least.width, saved.height >= least.height { size = saved } }
         var f = w.frame
         let top = f.maxY
         f.size = size
@@ -123,17 +125,10 @@ struct MainView: View {
     @Environment(\.openSettings) private var openSettings
     @Environment(\.colorScheme) private var scheme
 
-    /// Deep dark glass with a glow of the track colour, instead of flat grey.
+    /// The window material of the system, as Apple's own players: translucent, light or dark with macOS.
     @ViewBuilder private var backdrop: some View {
         VisualEffect(material: .underWindowBackground, blending: .behindWindow)
-        if scheme == .dark {
-            Color(red: 0.05, green: 0.05, blue: 0.065).opacity(0.80)
-            RadialGradient(colors: [player.accent.opacity(0.34), .clear], center: UnitPoint(x: 0.08, y: 0.0), startRadius: 0, endRadius: 560)
-            RadialGradient(colors: [player.accent.opacity(0.16), .clear], center: UnitPoint(x: 1.0, y: 1.0), startRadius: 0, endRadius: 520)
-        } else {
-            Color(nsColor: .windowBackgroundColor).opacity(0.6)
-            RadialGradient(colors: [player.accent.opacity(0.20), .clear], center: UnitPoint(x: 0.08, y: 0.0), startRadius: 0, endRadius: 560)
-        }
+        Color(nsColor: .windowBackgroundColor).opacity(scheme == .dark ? 0.55 : 0.5)
     }
 
     var body: some View {
@@ -161,23 +156,9 @@ struct MainView: View {
     // MARK: audio
 
     private var audioLayout: some View {
-        ZStack(alignment: .bottom) {
-            VStack(spacing: 0) {
-                toolbar(overVideo: false)
-                HeroView()
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 12)
-                WaveformView()
-                    .frame(height: 125)
-                    .padding(.horizontal, 24)
-                MarkerBar()
-                    .padding(.horizontal, 24)
-                    .padding(.top, 4)
-                PlaylistView()
-                    .padding(.top, 8)
-            }
-            TransportBar()
-                .padding(.bottom, 16)
+        VStack(spacing: 0) {
+            toolbar(overVideo: false)
+            CompactAudioView()
         }
     }
 
@@ -185,6 +166,7 @@ struct MainView: View {
 
     private var videoLayout: some View {
         ZStack {
+            Color.black
             if player.videoUsesMpv {
                 MpvSurface(engine: player.video.mpv, onClick: { player.togglePlay() }, onDoubleClick: { MainWindow.shared.window?.toggleFullScreen(nil) })
             } else {
@@ -221,6 +203,7 @@ struct MainView: View {
                 }
                 .padding(16)
             }
+            .environment(\.colorScheme, .dark)
         }
     }
 
@@ -245,7 +228,7 @@ struct MainView: View {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                     TextField("Name or artist", text: $player.search)
                         .textFieldStyle(.plain)
-                        .frame(width: 190)
+                        .frame(width: overVideo ? 190 : 110)
                     if !player.search.isEmpty {
                         Button { player.search = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain).foregroundStyle(.secondary)
                     }
@@ -264,6 +247,9 @@ struct MainView: View {
                 GlassIconButton(symbol: "list.bullet", help: "Show the playlist", active: ui.showListInVideo) { ui.showListInVideo.toggle() }
                 GlassIconButton(symbol: "arrow.up.left.and.arrow.down.right", help: "Full screen") { MainWindow.shared.window?.toggleFullScreen(nil) }
             }
+            if !overVideo {
+                GlassIconButton(symbol: "list.bullet", help: "Show the playlist", active: ui.showList) { ui.showList.toggle() }
+            }
             GlassIconButton(symbol: "plus", help: "Open files or folders") { player.openPanel() }
             GlassIconButton(symbol: "magnifyingglass", help: "Search this playlist", active: ui.showSearch) {
                 ui.showSearch.toggle()
@@ -278,11 +264,6 @@ struct MainView: View {
         .padding(.leading, 12)
         .padding(.trailing, 14)
         .frame(height: 54)
-        .overlay {
-            if !overVideo {
-                Text("Max Player").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary).allowsHitTesting(false)
-            }
-        }
     }
 
     // MARK: messages
@@ -338,126 +319,13 @@ struct VideoMenus: View {
     }
 }
 
-// MARK: - Hero (cover, title, facts)
-
-struct HeroView: View {
-    @EnvironmentObject var player: PlayerController
-    @LocalState private var showColors = false
-    @AppStorage(K.showLoudness) private var showLoudness = true
-
-    var body: some View {
-        HStack(spacing: 16) {
-            cover
-            VStack(alignment: .leading, spacing: 2) {
-                Text(player.current.map { player.title($0) } ?? "Drop files here or press +")
-                    .font(.system(size: 22, weight: .bold))
-                    .lineLimit(1)
-                Text(subtitle)
-                    .font(.system(size: 14))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                facts.padding(.top, 6)
-            }
-            Spacer(minLength: 8)
-            if player.bTrack != nil { abBox }
-            if player.current != nil {
-                Button { showColors.toggle() } label: {
-                    Circle().fill(player.accent).frame(width: 16, height: 16)
-                        .overlay(Circle().strokeBorder(.white.opacity(0.5), lineWidth: 1))
-                        .frame(width: 34, height: 34)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .glass(Circle())
-                .help("Waveform colour")
-                .popover(isPresented: $showColors, arrowEdge: .bottom) { ColorPicker16().environmentObject(player) }
-                LevelMeter().frame(height: 72)
-            }
-        }
-    }
-
-    private var subtitle: String {
-        guard let c = player.current else { return "WAV, AIFF, FLAC, MP3, AAC, OGG, MP4, MOV, MKV and more" }
-        let m = player.meta[c.path]
-        let parts = [m?.artist, m?.album].compactMap { $0 }.filter { !$0.isEmpty }
-        return parts.isEmpty ? c.url.deletingLastPathComponent().lastPathComponent : parts.joined(separator: " — ")
-    }
-
-    private var cover: some View {
-        ZStack {
-            if let img = player.artwork {
-                Image(nsImage: img).resizable().aspectRatio(contentMode: .fill)
-            } else {
-                LinearGradient(colors: [player.accent.opacity(0.9), player.accent.opacity(0.35)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                Image(systemName: "music.note").font(.system(size: 30, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
-            }
-        }
-        .frame(width: 84, height: 84)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 1))
-        .shadow(color: player.accent.opacity(0.45), radius: 16, y: 6)
-    }
-
-    @ViewBuilder private var facts: some View {
-        if let c = player.current {
-            let m = player.meta[c.path]
-            HStack(spacing: 6) {
-                Text(player.formatLine)
-                if showLoudness, let l = m?.lufs, l > -150 {
-                    Text("·")
-                    Text(dbString(l, unit: "LUFS")).foregroundStyle(player.accent).fontWeight(.semibold)
-                    if let tp = m?.truePeak {
-                        Text("·")
-                        Text(dbString(tp, unit: "dBTP")).foregroundStyle(tp > -0.1 ? Color.red : Color.secondary)
-                    }
-                }
-                if let n = m?.clips?.count, n > 0 {
-                    Text("·"); Text("\(n / 2) clipped").foregroundStyle(.red)
-                }
-                if player.decoding { ProgressView().controlSize(.mini).padding(.leading, 4) }
-            }
-            .font(.system(size: 12))
-            .foregroundStyle(.tertiary)
-            .lineLimit(1)
-        }
-    }
-
-    private var abBox: some View {
-        HStack(spacing: 8) {
-            Button { player.toggleAB() } label: {
-                HStack(spacing: 0) {
-                    Text("A").frame(width: 30, height: 26).background(player.bActive ? Color.clear : player.accent).foregroundStyle(player.bActive ? Color.secondary : Color.white)
-                    Text("B").frame(width: 30, height: 26).background(player.bActive ? player.accent : Color.clear).foregroundStyle(player.bActive ? Color.white : Color.secondary)
-                }
-                .font(.system(size: 12, weight: .bold))
-                .clipShape(Capsule())
-                .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .help("Switch between A (this file) and B (Tab)")
-            VStack(alignment: .leading, spacing: 1) {
-                Text(player.bTrack.map { "B: \(player.title($0))" } ?? "").font(.system(size: 11.5, weight: .medium)).lineLimit(1)
-                Toggle(isOn: Binding(get: { player.gainMatch }, set: { player.gainMatch = $0; player.applyGainMatch() })) {
-                    Text(player.gainMatch && !player.gainMatchText.isEmpty ? "Gain match (\(player.gainMatchText))" : "Gain match")
-                }
-                .toggleStyle(.checkbox).controlSize(.small).font(.system(size: 11))
-            }
-            .frame(maxWidth: 190, alignment: .leading)
-            Button { player.clearB() } label: { Image(systemName: "xmark") }.buttonStyle(.plain).foregroundStyle(.secondary).help("End the comparison")
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .glassRound(16)
-    }
-}
-
 func keyName(_ k: Int) -> String { String(cString: mc_key_name(Int32(k))) }
 func keyCamelot(_ k: Int) -> String { String(cString: mc_key_camelot(Int32(k))) }
 
-/// The 16 colours.
+/// The system colours to choose the waveform colour from.
 struct ColorPicker16: View {
     @EnvironmentObject var player: PlayerController
-    @AppStorage(K.waveColor) private var waveColor = 9
+    @AppStorage(K.waveColor) private var waveColor = WaveColor.blue
     @AppStorage(K.colorPerTrack) private var perTrack = false
 
     var body: some View {
@@ -467,8 +335,8 @@ struct ColorPicker16: View {
                 Spacer()
                 Text(WaveColor.names[player.waveColorIndex]).font(.system(size: 12, weight: .medium))
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(24), spacing: 8), count: 8), spacing: 8) {
-                ForEach(0..<16, id: \.self) { i in
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(24), spacing: 8), count: 7), spacing: 8) {
+                ForEach(0..<WaveColor.count, id: \.self) { i in
                     Circle().fill(WaveColor.color(i)).frame(width: 24, height: 24)
                         .overlay(Circle().strokeBorder(.white, lineWidth: player.waveColorIndex == i ? 2 : 0).padding(-3))
                         .onTapGesture {

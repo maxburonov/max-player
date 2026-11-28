@@ -18,7 +18,7 @@ Nothing else has to be installed. The build downloads what the app needs and put
 
 - Plays audio and video; playlists in tabs; drag files or folders in; opens from Finder ("Open With").
 - Waveform: one smooth shape with the true min/max of every screen pixel. Click or drag to seek, Shift-drag to loop,
-  scroll or pinch to zoom, double-click to see the whole file. 16 colours (the track colours of Max Studio), per track if wanted.
+  scroll or pinch to zoom, double-click to see the whole file. 13 colours (the system colours of macOS, light and dark follow the system), per track if wanted. Audio opens in a compact now-playing window; video opens large, without a waveform.
 - A–B loop (snaps to zero crossings), markers that stay with the file, loop export as WAV (16 / 24 / 32-bit float).
 - A/B comparison of two files at the same position with loudness match (Tab switches).
 - Monitor: Stereo, Mono, Left, Right, Side.

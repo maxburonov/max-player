@@ -105,19 +105,12 @@ final class WaveformNSView: NSView {
             ctx.setFillColor(rest)
             ctx.fillPath()
             if px > 0 {
-                // played part: the colour, lighter towards the middle of the lane so the shape has depth
+                // played part: one clean colour
                 ctx.saveGState()
                 ctx.clip(to: CGRect(x: 0, y: top, width: min(w, px), height: laneH))
                 ctx.addPath(path)
-                ctx.clip()
-                let light = (color.blended(withFraction: 0.38, of: .white) ?? color).cgColor
-                let deep = (color.blended(withFraction: 0.12, of: .black) ?? color).cgColor
-                if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [deep, light, deep] as CFArray, locations: [0, 0.5, 1]) {
-                    ctx.drawLinearGradient(g, start: CGPoint(x: 0, y: top), end: CGPoint(x: 0, y: top + laneH), options: [])
-                } else {
-                    ctx.setFillColor(color.cgColor)
-                    ctx.fill(CGRect(x: 0, y: top, width: w, height: laneH))
-                }
+                ctx.setFillColor(color.cgColor)
+                ctx.fillPath()
                 ctx.restoreGState()
             }
         }
@@ -154,7 +147,7 @@ final class WaveformNSView: NSView {
         // playhead
         if px >= -1, px <= w + 1, hasAudio || p.isVideo {
             ctx.saveGState()
-            ctx.setShadow(offset: .zero, blur: 5, color: NSColor.white.withAlphaComponent(0.6).cgColor)
+            ctx.setShadow(offset: .zero, blur: 4, color: NSColor.black.withAlphaComponent(0.25).cgColor)
             ctx.setFillColor(NSColor.labelColor.cgColor)
             ctx.addPath(CGPath(roundedRect: CGRect(x: px - 1, y: 0, width: 2, height: h), cornerWidth: 1, cornerHeight: 1, transform: nil))
             ctx.fillPath()

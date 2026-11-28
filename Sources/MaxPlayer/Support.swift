@@ -30,7 +30,7 @@ enum K {
     // library
     static let includeSubfolders = "includeSubfolders", addAudio = "addAudio", addVideo = "addVideo"
     // appearance
-    static let theme = "theme"                          // 0 dark, 1 light, 2 system
+    static let theme = "theme"                          // 0 dark, 1 light, 2 same as macOS
     static let glass = "glass"                          // 0 light, 1 medium, 2 strong
     static let accentFollowsWave = "accentFollowsWave"
     // mini player
@@ -48,10 +48,10 @@ enum K {
             volume: 1.0, shuffle: false, repeatMode: 0,
             outputDevice: "", matchSampleRate: true, exclusiveMode: false,
             eqEnabled: false, eqPreamp: 0.0, eqPreset: "Flat",
-            waveColor: 9, colorPerTrack: false, stereoSplit: false, showClipping: true, showMarkers: true, cacheFolder: "",
+            waveColor: WaveColor.blue, colorPerTrack: false, stereoSplit: false, showClipping: true, showMarkers: true, cacheFolder: "",
             subtitlesOn: false, subtitleLanguage: "", audioLanguage: "", snapshotFolder: "", snapshotFormat: "png", ffmpegPath: "",
             includeSubfolders: true, addAudio: true, addVideo: true,
-            theme: 0, glass: 1, accentFollowsWave: true,
+            theme: 2, glass: 1, accentFollowsWave: true,
             miniOnTop: true, miniOpacity: 1.0, miniWave: true,
             autoCheckUpdates: true,
         ])
@@ -69,27 +69,18 @@ typealias LocalState<Value> = SwiftUI.State<Value>
 enum Slot { static let a: Int32 = 0; static let b: Int32 = 1; static let next: Int32 = 2 }
 enum CoreEvent { static let none: Int32 = 0; static let ended: Int32 = 1; static let advanced: Int32 = 2 }
 
-// MARK: - Colours (the 16 track colours of Max Studio, default preset)
+// MARK: - Colours (the system colours of macOS: they follow light / dark and the values Apple ships with the system)
 struct WaveColor {
-    static let names = ["Crimson", "Orange", "Amber", "Lime", "Green", "Teal", "Cyan", "Blue",
-                        "Indigo", "Violet", "Magenta", "Pink", "Brown", "Slate", "Steel", "Graphite"]
-    static let hex: [UInt32] = [0xcc2b3b, 0xd36d1c, 0xcba212, 0x84b521, 0x2bb250, 0x11c9a4, 0x0997cc, 0x1671b7,
-                                0x4643d7, 0x7638d3, 0xc728c9, 0xd12f7c, 0xa6692e, 0x5e6f8c, 0x7b8796, 0x4e545e]
-    static func ns(_ i: Int) -> NSColor {
-        let h = hex[((i % 16) + 16) % 16]
-        return NSColor(srgbRed: CGFloat((h >> 16) & 0xff) / 255, green: CGFloat((h >> 8) & 0xff) / 255, blue: CGFloat(h & 0xff) / 255, alpha: 1)
+    static let names = ["Red", "Orange", "Yellow", "Green", "Mint", "Teal", "Cyan", "Blue", "Indigo", "Purple", "Pink", "Brown", "Gray"]
+    static var count: Int { names.count }
+    static let blue = 7
+    private static var all: [NSColor] {
+        [.systemRed, .systemOrange, .systemYellow, .systemGreen, .systemMint, .systemTeal, .systemCyan,
+         .systemBlue, .systemIndigo, .systemPurple, .systemPink, .systemBrown, .systemGray]
     }
+    /// Saved indices of older versions (a 16-colour palette) wrap around instead of failing.
+    static func ns(_ i: Int) -> NSColor { all[((i % all.count) + all.count) % all.count] }
     static func color(_ i: Int) -> Color { Color(nsColor: ns(i)) }
-    /// The same hue, brighter and fuller: the palette colours were made for clip backgrounds, on a dark window
-    /// they need more light to look rich.
-    static func vivid(_ i: Int) -> NSColor {
-        let c = ns(i).usingColorSpace(.deviceRGB) ?? ns(i)
-        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        c.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
-        if s < 0.25 { return NSColor(deviceHue: h, saturation: s, brightness: min(1, b * 1.25 + 0.08), alpha: 1) }   // the greys stay grey
-        return NSColor(deviceHue: h, saturation: min(1, s * 1.08 + 0.04), brightness: min(1, b * 1.22 + 0.1), alpha: 1)
-    }
-    static func vividColor(_ i: Int) -> Color { Color(nsColor: vivid(i)) }
 }
 
 // MARK: - Formatting
@@ -180,11 +171,11 @@ struct GlassModifier<S: InsettableShape>: ViewModifier {
                     case 2: shape.fill(.regularMaterial)
                     default: shape.fill(.thinMaterial)
                     }
-                    shape.fill(Color.white.opacity(0.04))
+                    shape.fill(Color.white.opacity(0.05))
                 }
-                .shadow(color: .black.opacity(0.28), radius: 14, y: 6)
+                .shadow(color: .black.opacity(0.22), radius: 14, y: 6)
             }
-            .overlay { shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 1) }
+            .overlay { shape.strokeBorder(Color.primary.opacity(0.13), lineWidth: 1) }
     }
 }
 

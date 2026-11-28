@@ -303,7 +303,7 @@ private struct VSlider: View {
 
 private struct WaveformPane: View {
     @EnvironmentObject var player: PlayerController
-    @AppStorage(K.waveColor) private var waveColor = 9
+    @AppStorage(K.waveColor) private var waveColor = WaveColor.blue
     @AppStorage(K.colorPerTrack) private var perTrack = false
     @AppStorage(K.stereoSplit) private var stereoSplit = false
     @AppStorage(K.showClipping) private var showClipping = true
@@ -313,8 +313,8 @@ private struct WaveformPane: View {
     var body: some View {
         PaneForm(title: "Waveform") {
             Section("Colour") {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 8), spacing: 10) {
-                    ForEach(0..<16, id: \.self) { i in
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 7), spacing: 10) {
+                    ForEach(0..<WaveColor.count, id: \.self) { i in
                         VStack(spacing: 3) {
                             Circle().fill(WaveColor.color(i)).frame(width: 26, height: 26)
                                 .overlay(Circle().strokeBorder(Color.primary, lineWidth: waveColor == i ? 2 : 0).padding(-3))
@@ -473,14 +473,14 @@ private struct ShortcutsPane: View {
 // MARK: Appearance
 
 private struct AppearancePane: View {
-    @AppStorage(K.theme) private var theme = 0
+    @AppStorage(K.theme) private var theme = 2
     @AppStorage(K.glass) private var glass = 1
     @AppStorage(K.accentFollowsWave) private var accentFollows = true
 
     var body: some View {
         PaneForm(title: "Appearance") {
             Section {
-                Picker("Theme", selection: $theme) { Text("Dark").tag(0); Text("Light").tag(1); Text("Same as macOS").tag(2) }
+                Picker("Theme", selection: $theme) { Text("Same as macOS").tag(2); Text("Light").tag(1); Text("Dark").tag(0) }
                 Picker("Glass", selection: $glass) { Text("Clear").tag(0); Text("Medium").tag(1); Text("Frosted").tag(2) }
                 Toggle("Buttons and highlights take the waveform colour", isOn: $accentFollows)
             }

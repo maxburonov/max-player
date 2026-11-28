@@ -1,107 +1,14 @@
 import SwiftUI
 import AppKit
 
-/// The floating glass controls.
-struct TransportBar: View {
+// MARK: - Pieces the two control bars share (the wide bar of the video window and the compact one of the audio window)
+
+/// Small rounded label used by the A–B, speed and monitor controls.
+struct ControlChip: View {
     @EnvironmentObject var player: PlayerController
-    @EnvironmentObject var ui: UIState
-    @Environment(\.openSettings) private var openSettings
-    var embedded = false                    // inside the video panel: no glass of its own
-    @LocalState private var showSpeed = false
-    @LocalState private var showSleep = false
-
+    let text: String
+    var active = false
     var body: some View {
-        let row = HStack(spacing: 4) {
-          Group {
-            icon("shuffle", active: player.shuffle, help: "Shuffle") { player.toggleShuffle() }
-            icon("backward.fill", help: "Previous") { player.previous() }
-            Button { player.togglePlay() } label: {
-                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(.black)
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(.white))
-                    .shadow(color: .black.opacity(0.3), radius: 6, y: 3)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 4)
-            .opacity(player.loading ? 0.5 : 1)
-            icon("forward.fill", help: "Next") { player.next() }
-            icon(player.repeatMode == 2 ? "repeat.1" : "repeat", active: player.repeatMode != 0,
-                 help: player.repeatMode == 0 ? "Repeat: off" : player.repeatMode == 1 ? "Repeat: playlist" : "Repeat: this track") { player.cycleRepeat() }
-          }
-          Group {
-            divider
-            loopMenu
-            Button { showSpeed.toggle() } label: {
-                chip(speedLabel, active: player.speed != 1 || player.semitones != 0)
-            }
-            .buttonStyle(.plain)
-            .popover(isPresented: $showSpeed, arrowEdge: .top) { SpeedPopover().environmentObject(player) }
-            if !player.isVideo { monitorMenu }
-          }
-          Group {
-            divider
-            Image(systemName: player.volume <= 0.001 ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                .font(.system(size: 12.5)).foregroundStyle(.secondary).frame(width: 22)
-            Slider(value: Binding(get: { player.volume }, set: { player.setVolume($0) }), in: 0...1)
-                .controlSize(.small)
-                .frame(width: 86)
-            Button { showSleep.toggle() } label: {
-                Image(systemName: player.sleepUntil != nil || player.stopAfterCurrent ? "moon.fill" : "moon")
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(player.sleepUntil != nil || player.stopAfterCurrent ? player.accent : Color.secondary)
-                    .frame(width: 30, height: 34).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).help("Sleep timer")
-            .popover(isPresented: $showSleep, arrowEdge: .top) { SleepPopover().environmentObject(player) }
-            if !player.isVideo {
-                Button { ui.pane = .output; openSettings() } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "hifispeaker")
-                        Text(outputLabel).lineLimit(1)
-                    }
-                    .font(.system(size: 12)).foregroundStyle(.secondary).frame(maxWidth: 150).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).help("Audio output").padding(.trailing, 6)
-            }
-          }
-        }
-        .padding(.leading, 12)
-        .padding(.trailing, 8)
-        .frame(height: embedded ? 50 : 60)
-        .fixedSize()
-        if embedded { row } else { row.glassCapsule() }
-    }
-
-    private var outputLabel: String {
-        _ = player.prefsVersion
-        let name = player.engine.deviceName
-        let rate = player.engine.deviceRate
-        if name.isEmpty { return "Output" }
-        return rate > 0 ? "\(name) · \(rateString(rate))" : name
-    }
-    private var speedLabel: String {
-        var s = String(format: "%.2g×", player.speed)
-        if player.speed == player.speed.rounded() { s = String(format: "%.1f×", player.speed) }
-        if player.semitones != 0 { s += String(format: " %+.0f st", player.semitones) }
-        return s
-    }
-    private var divider: some View { Rectangle().fill(Color.primary.opacity(0.14)).frame(width: 1, height: 26).padding(.horizontal, 7) }
-
-    private func icon(_ name: String, active: Bool = false, help: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: name)
-                .font(.system(size: 13.5, weight: .semibold))
-                .foregroundStyle(active ? player.accent : Color.primary.opacity(0.9))
-                .frame(width: 34, height: 36)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help(help)
-    }
-    private func chip(_ text: String, active: Bool) -> some View {
         Text(text)
             .font(.system(size: 12, weight: .medium))
             .foregroundStyle(active ? player.accent : Color.primary)
@@ -110,8 +17,51 @@ struct TransportBar: View {
             .background(Capsule().fill(Color.primary.opacity(0.1)))
             .contentShape(Capsule())
     }
+}
 
-    private var loopMenu: some View {
+/// A round symbol button of the control bars.
+struct ControlIcon: View {
+    @EnvironmentObject var player: PlayerController
+    let name: String
+    var active = false
+    var help = ""
+    var size: CGFloat = 13.5
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: name)
+                .font(.system(size: size, weight: .semibold))
+                .foregroundStyle(active ? player.accent : Color.primary.opacity(0.9))
+                .frame(width: 34, height: 36)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
+}
+
+/// The big round play / pause button.
+struct PlayButton: View {
+    @EnvironmentObject var player: PlayerController
+    var diameter: CGFloat = 44
+    var body: some View {
+        Button { player.togglePlay() } label: {
+            Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                .font(.system(size: diameter * 0.39, weight: .bold))
+                .foregroundStyle(Color(nsColor: .windowBackgroundColor))
+                .frame(width: diameter, height: diameter)
+                .background(Circle().fill(Color.primary.opacity(0.92)))
+                .shadow(color: .black.opacity(0.28), radius: 6, y: 3)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .opacity(player.loading ? 0.5 : 1)
+    }
+}
+
+struct LoopMenu: View {
+    @EnvironmentObject var player: PlayerController
+    var body: some View {
         Menu {
             Button("Set Start Here (A)") { player.setLoopStart() }
             Button("Set End Here (B)") { player.setLoopEnd() }
@@ -125,29 +75,146 @@ struct TransportBar: View {
                 Button("Export Loop as WAV 24-bit…") { player.exportLoop(bits: 24) }.disabled(player.loopB == nil)
                 Button("Export Loop as WAV 32-bit float…") { player.exportLoop(bits: 32) }.disabled(player.loopB == nil)
             }
-        } label: { chip("A–B", active: player.loopOn) }
+        } label: { ControlChip(text: "A–B", active: player.loopOn) }
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
         .help("Loop and markers")
     }
+}
 
-    private var monitorMenu: some View {
+struct SpeedChip: View {
+    @EnvironmentObject var player: PlayerController
+    @LocalState private var showSpeed = false
+    var body: some View {
+        Button { showSpeed.toggle() } label: { ControlChip(text: speedLabel, active: player.speed != 1 || player.semitones != 0) }
+            .buttonStyle(.plain)
+            .popover(isPresented: $showSpeed, arrowEdge: .top) { SpeedPopover().environmentObject(player) }
+    }
+    private var speedLabel: String {
+        var s = String(format: "%.2g×", player.speed)
+        if player.speed == player.speed.rounded() { s = String(format: "%.1f×", player.speed) }
+        if player.semitones != 0 { s += String(format: " %+.0f st", player.semitones) }
+        return s
+    }
+}
+
+struct MonitorMenu: View {
+    @EnvironmentObject var player: PlayerController
+    var body: some View {
         let names = ["Stereo", "Mono", "Left", "Right", "Side"]
-        return Menu {
+        Menu {
             ForEach(0..<5, id: \.self) { i in
                 Button { player.setMonitor(i) } label: {
                     if player.monitor == i { Label(names[i], systemImage: "checkmark") } else { Text(names[i]) }
                 }
             }
-        } label: { chip(names[max(0, min(4, player.monitor))], active: player.monitor != 0) }
+        } label: { ControlChip(text: names[max(0, min(4, player.monitor))], active: player.monitor != 0) }
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
         .help("What you hear: stereo, mono sum, one channel, or the side signal")
     }
+}
+
+struct SleepButton: View {
+    @EnvironmentObject var player: PlayerController
+    @LocalState private var showSleep = false
+    var body: some View {
+        let on = player.sleepUntil != nil || player.stopAfterCurrent
+        Button { showSleep.toggle() } label: {
+            Image(systemName: on ? "moon.fill" : "moon")
+                .font(.system(size: 12.5))
+                .foregroundStyle(on ? player.accent : Color.secondary)
+                .frame(width: 30, height: 34).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).help("Sleep timer")
+        .popover(isPresented: $showSleep, arrowEdge: .top) { SleepPopover().environmentObject(player) }
+    }
+}
+
+struct VolumeControl: View {
+    @EnvironmentObject var player: PlayerController
+    var width: CGFloat? = 86
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: player.volume <= 0.001 ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                .font(.system(size: 12.5)).foregroundStyle(.secondary).frame(width: 22)
+            Slider(value: Binding(get: { player.volume }, set: { player.setVolume($0) }), in: 0...1)
+                .controlSize(.small)
+                .frame(width: width)
+        }
+    }
+}
+
+struct OutputButton: View {
+    @EnvironmentObject var player: PlayerController
+    @EnvironmentObject var ui: UIState
+    @Environment(\.openSettings) private var openSettings
+    var maxWidth: CGFloat = 150
+    var body: some View {
+        Button { ui.pane = .output; openSettings() } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "hifispeaker")
+                Text(label).lineLimit(1)
+            }
+            .font(.system(size: 12)).foregroundStyle(.secondary).frame(maxWidth: maxWidth).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).help("Audio output")
+    }
+    private var label: String {
+        _ = player.prefsVersion
+        let name = player.engine.deviceName
+        let rate = player.engine.deviceRate
+        if name.isEmpty { return "Output" }
+        return rate > 0 ? "\(name) · \(rateString(rate))" : name
+    }
+}
+
+/// The five transport buttons: shuffle, previous, play, next, repeat.
+struct TransportButtons: View {
+    @EnvironmentObject var player: PlayerController
+    var playSize: CGFloat = 44
+    var spacing: CGFloat = 0
+    var body: some View {
+        HStack(spacing: spacing) {
+            ControlIcon(name: "shuffle", active: player.shuffle, help: "Shuffle") { player.toggleShuffle() }
+            ControlIcon(name: "backward.fill", help: "Previous") { player.previous() }
+            PlayButton(diameter: playSize).padding(.horizontal, 4)
+            ControlIcon(name: "forward.fill", help: "Next") { player.next() }
+            ControlIcon(name: player.repeatMode == 2 ? "repeat.1" : "repeat", active: player.repeatMode != 0,
+                        help: player.repeatMode == 0 ? "Repeat: off" : player.repeatMode == 1 ? "Repeat: playlist" : "Repeat: this track") { player.cycleRepeat() }
+        }
+    }
+}
+
+/// The wide floating glass controls (video window).
+struct TransportBar: View {
+    @EnvironmentObject var player: PlayerController
+    var embedded = false                    // inside the video panel: no glass of its own
+
+    var body: some View {
+        let row = HStack(spacing: 4) {
+            TransportButtons()
+            divider
+            LoopMenu()
+            SpeedChip()
+            if !player.isVideo { MonitorMenu() }
+            divider
+            VolumeControl()
+            SleepButton()
+            if !player.isVideo { OutputButton().padding(.trailing, 6) }
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 8)
+        .frame(height: embedded ? 50 : 60)
+        .fixedSize()
+        if embedded { row } else { row.glassCapsule() }
+    }
+
+    private var divider: some View { Rectangle().fill(Color.primary.opacity(0.14)).frame(width: 1, height: 26).padding(.horizontal, 7) }
 }
 
 struct SpeedPopover: View {

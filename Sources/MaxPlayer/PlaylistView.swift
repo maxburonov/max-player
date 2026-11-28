@@ -107,7 +107,7 @@ struct PlaylistView: View {
                     // our own selection look (the system's blue bar hid the coloured title of the playing track)
                     .listRowBackground(
                         RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .fill(player.selection.contains(t.id) ? Color.primary.opacity(0.13) : Color.clear)
+                            .fill(rowFill(t))
                             .padding(.horizontal, compact ? 4 : 14)
                     )
                     .tag(t.id)
@@ -125,6 +125,13 @@ struct PlaylistView: View {
             if let id = ids.first, let t = tracks.first(where: { $0.id == id }) { player.play(t, in: player.selectedPlaylist) }
         }
         .onDeleteCommand { askRemove(player.selection) }
+    }
+
+    /// Playing row: a tint of the accent; selected row: a soft grey; both: a stronger tint.
+    private func rowFill(_ t: Track) -> Color {
+        let playing = player.current?.id == t.id, selected = player.selection.contains(t.id)
+        if playing { return player.accent.opacity(selected ? 0.24 : 0.14) }
+        return selected ? Color.primary.opacity(0.09) : Color.clear
     }
 
     private func askRemove(_ ids: Set<UUID>) {
@@ -145,7 +152,7 @@ struct PlaylistView: View {
             Menu("Colour") {
                 Button("Automatic") { player.setColor(nil, for: tracks) }
                 Divider()
-                ForEach(0..<16, id: \.self) { i in Button(WaveColor.names[i]) { player.setColor(i, for: tracks) } }
+                ForEach(0..<WaveColor.count, id: \.self) { i in Button(WaveColor.names[i]) { player.setColor(i, for: tracks) } }
             }
             if player.playlists.count > 1 {
                 Menu("Add to Playlist") {

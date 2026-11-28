@@ -84,10 +84,10 @@ struct MaxPlayerApp: App {
                 .environmentObject(player.clock)
                 .environmentObject(ui)
                 .environmentObject(shortcuts)
-                .frame(minWidth: 780, minHeight: 540)
+                .frame(minWidth: 400, minHeight: 520)
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 1000, height: 660)
+        .defaultSize(width: 440, height: 700)
         .commands { PlayerCommands(player: player, ui: ui) }
 
         Settings {

@@ -173,7 +173,7 @@ final class PlayerController: ObservableObject {
         if prefs.bool(forKey: K.colorPerTrack) {
             var h = 0
             for u in t.path.unicodeScalars { h = (h &* 31 &+ Int(u.value)) & 0xffff }
-            return h % 13
+            return h % WaveColor.count
         }
         return prefs.integer(forKey: K.waveColor)
     }
@@ -181,10 +181,10 @@ final class PlayerController: ObservableObject {
         if let c = current { return colorIndex(for: c) }
         return prefs.integer(forKey: K.waveColor)
     }
-    var accent: Color { prefs.bool(forKey: K.accentFollowsWave) ? WaveColor.vividColor(waveColorIndex) : Color.accentColor }
-    var accentNS: NSColor { prefs.bool(forKey: K.accentFollowsWave) ? WaveColor.vivid(waveColorIndex) : NSColor.controlAccentColor }
-    /// the waveform always wears the chosen colour (vivid), whatever the accent setting
-    var waveNS: NSColor { WaveColor.vivid(waveColorIndex) }
+    var accent: Color { prefs.bool(forKey: K.accentFollowsWave) ? WaveColor.color(waveColorIndex) : Color.accentColor }
+    var accentNS: NSColor { prefs.bool(forKey: K.accentFollowsWave) ? WaveColor.ns(waveColorIndex) : NSColor.controlAccentColor }
+    /// the waveform always wears the chosen colour, whatever the accent setting
+    var waveNS: NSColor { WaveColor.ns(waveColorIndex) }
     var currentMeta: TrackMeta? { current.flatMap { meta[$0.path] } }
     var markers: [Marker] { (currentMeta?.markers ?? []).sorted { $0.time < $1.time } }
     var formatLine: String {
