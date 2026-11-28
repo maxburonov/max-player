@@ -104,6 +104,12 @@ struct PlaylistView: View {
             ForEach(Array(tracks.enumerated()), id: \.element.id) { index, t in
                 TrackRow(track: t, index: index + 1, compact: compact)
                     .listRowInsets(EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 6))
+                    // our own selection look (the system's blue bar hid the coloured title of the playing track)
+                    .listRowBackground(
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(player.selection.contains(t.id) ? Color.primary.opacity(0.13) : Color.clear)
+                            .padding(.horizontal, compact ? 4 : 14)
+                    )
                     .tag(t.id)
             }
             .onMove(perform: reorder)
