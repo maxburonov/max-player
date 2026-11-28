@@ -36,13 +36,13 @@ if ./Tests/run_core_tests.sh; then echo "Core tests passed."; else echo "Core te
 echo "== Building (the first time downloads the mpv libraries, a few hundred MB, and takes several minutes) =="
 LOG="build/build.log"; mkdir -p build
 set -o pipefail
-if ! swift build -c release 2>&1 | tee "$LOG"; then
+if ! swift build -c release --disable-keychain 2>&1 | tee "$LOG"; then
     echo; echo "The build failed. The full log is in: $(pwd)/$LOG"
     echo "Send that file (or the 'error:' lines above) to Claude."
     read -n 1 -s -r -p "Press any key to close."; exit 1
 fi
 set +o pipefail
-BIN="$(swift build -c release --show-bin-path)/MaxPlayer"
+BIN="$(swift build -c release --disable-keychain --show-bin-path)/MaxPlayer"
 
 APP="build/Max Player.app"
 rm -rf "$APP"
