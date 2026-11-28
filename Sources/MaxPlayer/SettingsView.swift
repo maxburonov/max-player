@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Combine
 import UniformTypeIdentifiers
 
 struct SettingsView: View {
@@ -65,7 +66,7 @@ private struct GeneralPane: View {
     @AppStorage(K.analyzeInBackground) private var analyze = true
     @AppStorage(K.confirmRemove) private var confirmRemove = false
     @EnvironmentObject var player: PlayerController
-    @State private var note = ""
+    @LocalState private var note = ""
 
     var body: some View {
         PaneForm(title: "General") {
@@ -173,8 +174,8 @@ private struct OutputPane: View {
     @AppStorage(K.outputDevice) private var device = ""
     @AppStorage(K.matchSampleRate) private var match = true
     @AppStorage(K.exclusiveMode) private var exclusive = false
-    @State private var devices: [OutputDevice] = []
-    @State private var tick = 0
+    @LocalState private var devices: [OutputDevice] = []
+    @LocalState private var tick = 0
     private let timer = Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -215,7 +216,7 @@ private struct EqualizerPane: View {
     @AppStorage(K.eqEnabled) private var enabled = false
     @AppStorage(K.eqPreamp) private var preamp = 0.0
     @AppStorage(K.eqPreset) private var preset = "Flat"
-    @State private var gains: [Float] = EQ.storedGains()
+    @LocalState private var gains: [Float] = EQ.storedGains()
 
     var body: some View {
         PaneForm(title: "Equalizer") {

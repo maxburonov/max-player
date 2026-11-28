@@ -5,10 +5,10 @@ struct PlaylistView: View {
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var ui: UIState
     var compact = false
-    @State private var renaming: UUID? = nil
-    @State private var newName = ""
+    @LocalState private var renaming: UUID? = nil
+    @LocalState private var newName = ""
     @AppStorage(K.confirmRemove) private var confirmRemove = false
-    @State private var pendingRemove: Set<UUID> = []
+    @LocalState private var pendingRemove: Set<UUID> = []
 
     var body: some View {
         VStack(spacing: 0) {

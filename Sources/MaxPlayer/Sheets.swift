@@ -77,10 +77,10 @@ struct ConverterSheet: View {
     @EnvironmentObject var player: PlayerController
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model = ConverterModel()
-    @State private var formatID = "wav24"
-    @State private var sampleRate = 0
-    @State private var sameFolder = true
-    @State private var folder: String = ""
+    @LocalState private var formatID = "wav24"
+    @LocalState private var sampleRate = 0
+    @LocalState private var sameFolder = true
+    @LocalState private var folder: String = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -151,13 +151,13 @@ struct TagEditorSheet: View {
     let track: Track
     @EnvironmentObject var player: PlayerController
     @Environment(\.dismiss) private var dismiss
-    @State private var title = ""
-    @State private var artist = ""
-    @State private var album = ""
-    @State private var coverPath: String? = nil
-    @State private var coverImage: NSImage? = nil
-    @State private var saving = false
-    @State private var error: String? = nil
+    @LocalState private var title = ""
+    @LocalState private var artist = ""
+    @LocalState private var album = ""
+    @LocalState private var coverPath: String? = nil
+    @LocalState private var coverImage: NSImage? = nil
+    @LocalState private var saving = false
+    @LocalState private var error: String? = nil
 
     private var coverSupported: Bool { ["mp3", "m4a", "flac"].contains(track.url.pathExtension.lowercased()) }
 

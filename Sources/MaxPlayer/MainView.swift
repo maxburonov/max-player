@@ -262,8 +262,8 @@ struct MainView: View {
 /// Audio and subtitle track menus of the playing video.
 struct VideoMenus: View {
     @EnvironmentObject var player: PlayerController
-    @State private var audioOptions: [AVMediaSelectionOptionBox] = []
-    @State private var subtitleOptions: [AVMediaSelectionOptionBox] = []
+    @LocalState private var audioOptions: [AVMediaSelectionOptionBox] = []
+    @LocalState private var subtitleOptions: [AVMediaSelectionOptionBox] = []
 
     var body: some View {
         HStack(spacing: 10) {
@@ -298,7 +298,7 @@ struct AVMediaSelectionOptionBox: Identifiable {
 
 struct HeroView: View {
     @EnvironmentObject var player: PlayerController
-    @State private var showColors = false
+    @LocalState private var showColors = false
     @AppStorage(K.showLoudness) private var showLoudness = true
 
     var body: some View {
@@ -466,8 +466,8 @@ struct TimeRow: View {
 struct MarkerBar: View {
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var clock: PlaybackClock
-    @State private var renaming: Marker? = nil
-    @State private var newName = ""
+    @LocalState private var renaming: Marker? = nil
+    @LocalState private var newName = ""
 
     var body: some View {
         HStack(spacing: 8) {

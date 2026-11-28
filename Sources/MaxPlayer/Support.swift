@@ -60,6 +60,11 @@ enum K {
 
 var prefs: UserDefaults { UserDefaults.standard }
 
+/// View-local state. In the macOS 27 SDK `@State` is a macro whose compiler plug-in ships only with the full Xcode;
+/// the Command Line Tools alone cannot expand it. This alias names the property wrapper type itself, which builds
+/// with either toolchain and behaves exactly the same.
+typealias LocalState<Value> = SwiftUI.State<Value>
+
 // MaxCore constants with the integer type its functions take
 enum Slot { static let a: Int32 = 0; static let b: Int32 = 1; static let next: Int32 = 2 }
 enum CoreEvent { static let none: Int32 = 0; static let ended: Int32 = 1; static let advanced: Int32 = 2 }

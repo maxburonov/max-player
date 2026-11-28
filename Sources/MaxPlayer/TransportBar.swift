@@ -7,8 +7,8 @@ struct TransportBar: View {
     @EnvironmentObject var ui: UIState
     @Environment(\.openSettings) private var openSettings
     var embedded = false                    // inside the video panel: no glass of its own
-    @State private var showSpeed = false
-    @State private var showSleep = false
+    @LocalState private var showSpeed = false
+    @LocalState private var showSleep = false
 
     var body: some View {
         let row = HStack(spacing: 4) {
