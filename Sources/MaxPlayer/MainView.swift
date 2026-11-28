@@ -230,7 +230,7 @@ struct MainView: View {
             if ui.showSearch {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("Name, artist, BPM, key", text: $player.search)
+                    TextField("Name or artist", text: $player.search)
                         .textFieldStyle(.plain)
                         .frame(width: 190)
                     if !player.search.isEmpty {
@@ -397,12 +397,6 @@ struct HeroView: View {
                         Text("·")
                         Text(dbString(tp, unit: "dBTP")).foregroundStyle(tp > -0.1 ? Color.red : Color.secondary)
                     }
-                }
-                if let b = m?.bpm {
-                    Text("·"); Text(String(format: "%.0f BPM", b))
-                }
-                if let k = m?.key {
-                    Text("·"); Text("\(keyName(k)) (\(keyCamelot(k)))")
                 }
                 if let n = m?.clips?.count, n > 0 {
                     Text("·"); Text("\(n / 2) clipped").foregroundStyle(.red)

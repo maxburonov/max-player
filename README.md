@@ -23,7 +23,7 @@ Nothing else has to be installed. The build downloads what the app needs and put
 - A/B comparison of two files at the same position with loudness match (Tab switches).
 - Monitor: Stereo, Mono, Left, Right, Side.
 - Loudness of every file: integrated LUFS (ITU-R BS.1770-4), true peak, loudness range, clipped places marked in red.
-- Tempo (BPM) and key (with Camelot code) for every file; search by name, artist, BPM or key.
+- Search by name or artist.
 - Speed 25–400% with or without keeping the pitch; pitch ±12 semitones.
 - 10-band equalizer with presets; volume normalization to a LUFS target.
 - Gapless playback and crossfade; the device can follow the sample rate of the file; exclusive device access.

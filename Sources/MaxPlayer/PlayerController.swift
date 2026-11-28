@@ -154,8 +154,6 @@ final class PlayerController: ObservableObject {
             let m = meta[t.path]
             if t.fileName.lowercased().contains(q) { return true }
             if (m?.title ?? "").lowercased().contains(q) || (m?.artist ?? "").lowercased().contains(q) { return true }
-            if let b = m?.bpm, String(Int(b.rounded())).contains(q) { return true }
-            if let k = m?.key, String(cString: mc_key_name(Int32(k))).lowercased().contains(q) || String(cString: mc_key_camelot(Int32(k))).lowercased() == q { return true }
             return false
         }
     }
@@ -618,14 +616,9 @@ final class PlayerController: ObservableObject {
             let l = data.loudness()
             let clips = data.clipRegions()
             let ov = data.overview()
-            let n = Int64(data.frames)
-            var bpmConfidence = 0.0, keyConfidence = 0.0
-            var bpm = mc_detect_bpm(data.ptr, n, 2, data.sampleRate, &bpmConfidence)
-            var key = Int(mc_detect_key(data.ptr, n, 2, data.sampleRate, &keyConfidence))
-            // a number nobody can trust is worse than no number
-            if bpmConfidence < 0.15 { bpm = 0 }
-            if keyConfidence < 0.08 { key = -1 }
-            return (l, clips, ov, bpm, key)
+            // tempo and key are not shown in the app (the user does not need them), so they are not computed either;
+            // the detectors stay in MaxCore
+            return (l, clips, ov, 0.0, -1)
         }.value
     }
 

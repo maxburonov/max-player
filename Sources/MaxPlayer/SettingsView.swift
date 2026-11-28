@@ -72,7 +72,7 @@ private struct GeneralPane: View {
         PaneForm(title: "General") {
             Section {
                 Toggle("Reopen the playlists of the last session", isOn: $restore)
-                Toggle("Analyse files in the background (waveform, LUFS, BPM, key)", isOn: Binding(get: { analyze }, set: { analyze = $0; if $0 { player.scheduleAnalysis() } }))
+                Toggle("Analyse files in the background (waveform, loudness)", isOn: Binding(get: { analyze }, set: { analyze = $0; if $0 { player.scheduleAnalysis() } }))
                 Toggle("Ask before removing tracks from a playlist", isOn: $confirmRemove)
             }
             Section("Default player") {

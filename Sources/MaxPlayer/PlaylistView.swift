@@ -196,7 +196,6 @@ struct TrackRow: View {
                 }
                 .frame(width: 180, height: 22)
                 Text(detail(m)).font(.system(size: 11.5)).foregroundStyle(.tertiary).frame(width: 96, alignment: .leading).lineLimit(1)
-                Text(tempoKey(m)).font(.system(size: 11.5).monospacedDigit()).foregroundStyle(.tertiary).frame(width: 66, alignment: .leading).lineLimit(1)
             }
             Text(m?.duration.map { timeString($0) } ?? "").font(.system(size: 12).monospacedDigit()).foregroundStyle(.secondary).frame(width: 46, alignment: .trailing)
         }
@@ -210,11 +209,5 @@ struct TrackRow: View {
         if let b = m?.bits, b > 0, let r = m?.sampleRate, r > 0 { s += String(format: " · %d/%g", b, r / 1000) }
         else if let r = m?.sampleRate, r > 0 { s += String(format: " · %g k", r / 1000) }
         return s
-    }
-    private func tempoKey(_ m: TrackMeta?) -> String {
-        var parts: [String] = []
-        if let b = m?.bpm { parts.append(String(format: "%.0f", b)) }
-        if let k = m?.key { parts.append(keyCamelot(k)) }
-        return parts.joined(separator: " · ")
     }
 }
