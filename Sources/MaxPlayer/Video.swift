@@ -108,7 +108,10 @@ final class VideoEngine: NSObject {
     @MainActor func trackChoices(subtitles: Bool) async -> [VideoTrackChoice] {
         if usingMpv {
             let m = mpv
-            return m.tracks(subtitles ? "sub" : "audio").map { t in
+            let list: [MpvTrack] = await withCheckedContinuation { c in
+                m.tracks(subtitles ? "sub" : "audio") { c.resume(returning: $0) }
+            }
+            return list.map { t in
                 VideoTrackChoice(id: "mpv-\(t.id)", name: t.name) { if subtitles { m.selectSubtitle(t.id) } else { m.selectAudio(t.id) } }
             }
         }

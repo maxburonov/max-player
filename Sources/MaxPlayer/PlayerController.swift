@@ -1041,7 +1041,9 @@ final class PlayerController: ObservableObject {
                 dir = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first ?? URL(fileURLWithPath: NSHomeDirectory())
             }
             let name = "\(c.fileName) \(timeString(pos).replacingOccurrences(of: ":", with: "-")).\(jpg ? "jpg" : "png")"
-            message = video.mpv.snapshot(to: dir.appendingPathComponent(name)) ? "Snapshot saved: \(name)" : "The snapshot could not be saved."
+            video.mpv.snapshot(to: dir.appendingPathComponent(name)) { [weak self] ok in
+                self?.message = ok ? "Snapshot saved: \(name)" : "The snapshot could not be saved."
+            }
             return
         }
         Task { @MainActor [weak self] in

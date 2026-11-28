@@ -25,14 +25,24 @@ struct MpvTrack: Identifiable, Hashable {
 }
 
 /// libmpv inside the app: plays MKV, WebM, AVI and everything else ffmpeg reads, directly, without converting first.
+///
+/// Threading: the main thread never makes a blocking call into mpv. While mpv opens its video output it needs the
+/// main thread (the Metal layer is configured there), so a main thread waiting inside mpv would be a deadlock.
+/// Commands and property changes go through a serial background queue; time, duration and end-of-file come from
+/// property observers and are read from a cache.
 final class MpvEngine {
     let layer = MpvMetalLayer()
     private var mpv: OpaquePointer?
-    private let queue = DispatchQueue(label: "maxplayer.mpv", qos: .userInitiated)
+    private let events = DispatchQueue(label: "maxplayer.mpv.events", qos: .userInitiated)
+    private let work = DispatchQueue(label: "maxplayer.mpv.commands", qos: .userInitiated)
     private enum Phase { case idle, starting, opening, loaded }
-    private var phase: Phase = .idle
+    private var phase: Phase = .idle                 // main thread only
     private var pendingStart: Double = 0
     private var endReported = false
+    private let lock = NSLock()
+    private var cachedPosition: Double = 0
+    private var cachedDuration: Double = 0
+    private var cachedEOF = false
     var onLoaded: (() -> Void)?
     var onFailed: (() -> Void)?
 
@@ -56,6 +66,9 @@ final class MpvEngine {
         for (k, v) in options { mpv_set_option_string(h, k, v) }
         guard mpv_initialize(h) >= 0 else { mpv_terminate_destroy(h); return false }
         mpv = h
+        mpv_observe_property(h, 1, "time-pos", MPV_FORMAT_DOUBLE)
+        mpv_observe_property(h, 2, "duration", MPV_FORMAT_DOUBLE)
+        mpv_observe_property(h, 3, "eof-reached", MPV_FORMAT_FLAG)
         mpv_set_wakeup_callback(h, { ctx in
             guard let ctx else { return }
             Unmanaged<MpvEngine>.fromOpaque(ctx).takeUnretainedValue().readEvents()
@@ -64,13 +77,27 @@ final class MpvEngine {
     }
 
     private func readEvents() {
-        queue.async { [weak self] in
+        events.async { [weak self] in
             guard let self, let h = self.mpv else { return }
             while true {
                 guard let event = mpv_wait_event(h, 0) else { break }
                 let id = event.pointee.event_id
                 if id == MPV_EVENT_NONE { break }
-                if id == MPV_EVENT_START_FILE {
+                if id == MPV_EVENT_PROPERTY_CHANGE {
+                    guard let prop = UnsafePointer<mpv_event_property>(OpaquePointer(event.pointee.data))?.pointee,
+                          let namePtr = prop.name else { continue }
+                    let name = String(cString: namePtr)
+                    if prop.format == MPV_FORMAT_DOUBLE, let v = UnsafePointer<Double>(OpaquePointer(prop.data))?.pointee {
+                        self.lock.lock()
+                        if name == "time-pos" { self.cachedPosition = v.isFinite ? max(0, v) : 0 }
+                        else if name == "duration" { self.cachedDuration = v.isFinite ? max(0, v) : 0 }
+                        self.lock.unlock()
+                    } else if prop.format == MPV_FORMAT_FLAG, let v = UnsafePointer<Int32>(OpaquePointer(prop.data))?.pointee {
+                        self.lock.lock()
+                        if name == "eof-reached" { self.cachedEOF = v != 0 }
+                        self.lock.unlock()
+                    }
+                } else if id == MPV_EVENT_START_FILE {
                     DispatchQueue.main.async { if self.phase == .starting { self.phase = .opening } }
                 } else if id == MPV_EVENT_FILE_LOADED {
                     DispatchQueue.main.async {
@@ -89,44 +116,37 @@ final class MpvEngine {
         }
     }
 
-    // MARK: commands and properties
+    // MARK: blocking calls (only ever on the `work` queue)
 
     @discardableResult
-    private func command(_ name: String, _ args: [String] = []) -> Int32 {
-        guard let h = mpv else { return -1 }
+    private func commandNow(_ h: OpaquePointer, _ name: String, _ args: [String]) -> Int32 {
         var cargs: [UnsafePointer<CChar>?] = ([name] + args).map { UnsafePointer<CChar>(strdup($0)) }
         cargs.append(nil)
         defer { for p in cargs { if let p { free(UnsafeMutablePointer(mutating: p)) } } }
         return mpv_command(h, &cargs)
     }
-    private func setString(_ name: String, _ value: String) { if let h = mpv { mpv_set_property_string(h, name, value) } }
-    private func setDouble(_ name: String, _ value: Double) {
-        guard let h = mpv else { return }
-        var v = value
-        mpv_set_property(h, name, MPV_FORMAT_DOUBLE, &v)
-    }
-    private func getDouble(_ name: String) -> Double {
-        guard let h = mpv else { return 0 }
-        var v = Double(0)
-        mpv_get_property(h, name, MPV_FORMAT_DOUBLE, &v)
-        return v.isFinite ? v : 0
-    }
-    private func getInt(_ name: String) -> Int {
-        guard let h = mpv else { return 0 }
-        var v = Int64(0)
-        mpv_get_property(h, name, MPV_FORMAT_INT64, &v)
-        return Int(v)
-    }
-    private func getFlag(_ name: String) -> Bool {
-        guard let h = mpv else { return false }
-        var v = Int32(0)
-        mpv_get_property(h, name, MPV_FORMAT_FLAG, &v)
-        return v != 0
-    }
-    private func getString(_ name: String) -> String? {
-        guard let h = mpv, let c = mpv_get_property_string(h, name) else { return nil }
+    private func stringNow(_ h: OpaquePointer, _ name: String) -> String? {
+        guard let c = mpv_get_property_string(h, name) else { return nil }
         defer { mpv_free(c) }
         return String(cString: c)
+    }
+
+    // MARK: non-blocking wrappers (safe on the main thread)
+
+    private func command(_ name: String, _ args: [String] = [], done: ((Bool) -> Void)? = nil) {
+        guard let h = mpv else { done?(false); return }
+        work.async { [weak self] in
+            let ok = (self?.commandNow(h, name, args) ?? -1) >= 0
+            if let done { DispatchQueue.main.async { done(ok) } }
+        }
+    }
+    private func setString(_ name: String, _ value: String) {
+        guard let h = mpv else { return }
+        work.async { mpv_set_property_string(h, name, value) }
+    }
+    private func setDouble(_ name: String, _ value: Double) {
+        guard let h = mpv else { return }
+        work.async { var v = value; mpv_set_property(h, name, MPV_FORMAT_DOUBLE, &v) }
     }
 
     // MARK: playback
@@ -137,25 +157,43 @@ final class MpvEngine {
         phase = .starting
         pendingStart = start
         endReported = false
+        lock.lock(); cachedPosition = 0; cachedDuration = 0; cachedEOF = false; lock.unlock()
         setString("pause", paused ? "yes" : "no")
-        return command("loadfile", [url.path, "replace"]) >= 0
+        command("loadfile", [url.path, "replace"]) { [weak self] ok in
+            guard let self, !ok, self.phase == .starting || self.phase == .opening else { return }
+            self.phase = .idle
+            self.onFailed?()
+        }
+        return true
     }
     func unload() {
         guard mpv != nil, phase != .idle else { return }
         phase = .idle
         command("stop")
     }
-    var position: Double { phase == .loaded ? max(0, getDouble("time-pos")) : 0 }
-    var duration: Double { phase == .loaded ? max(0, getDouble("duration")) : 0 }
+    var position: Double {
+        guard phase == .loaded else { return 0 }
+        lock.lock(); defer { lock.unlock() }
+        return cachedPosition
+    }
+    var duration: Double {
+        guard phase == .loaded else { return 0 }
+        lock.lock(); defer { lock.unlock() }
+        return cachedDuration
+    }
+    private var atEnd: Bool { lock.lock(); defer { lock.unlock() }; return cachedEOF }
+
     func play(rate: Double) {
-        if getFlag("eof-reached") { seek(0) }
+        if atEnd { seek(0) }
         setDouble("speed", max(0.25, min(4.0, rate)))
         setString("pause", "no")
     }
     func pause() { setString("pause", "yes") }
     func seek(_ seconds: Double) {
         endReported = false
-        command("seek", [String(format: "%.3f", max(0, seconds)), "absolute+exact"])
+        let t = max(0, seconds)
+        lock.lock(); cachedPosition = t; cachedEOF = false; lock.unlock()
+        command("seek", [String(format: "%.3f", t), "absolute+exact"])
     }
     func step(_ frames: Int) { command(frames >= 0 ? "frame-step" : "frame-back-step") }
     func setKeepPitch(_ on: Bool) { setString("audio-pitch-correction", on ? "yes" : "no") }
@@ -164,31 +202,36 @@ final class MpvEngine {
 
     /// true once, when the file has played to its end
     func takeEnded() -> Bool {
-        guard phase == .loaded, !endReported, getFlag("eof-reached") else { return false }
+        guard phase == .loaded, !endReported, atEnd else { return false }
         endReported = true
         return true
     }
 
-    func tracks(_ type: String) -> [MpvTrack] {
-        guard phase == .loaded else { return [] }
-        var out: [MpvTrack] = []
-        let n = getInt("track-list/count")
-        for i in 0..<max(0, n) where getString("track-list/\(i)/type") == type {
-            let id = getInt("track-list/\(i)/id")
-            let title = getString("track-list/\(i)/title") ?? ""
-            let lang = getString("track-list/\(i)/lang") ?? ""
-            var name = [title, lang.isEmpty ? "" : "(\(lang))"].filter { !$0.isEmpty }.joined(separator: " ")
-            if name.isEmpty { name = "Track \(id)" }
-            out.append(MpvTrack(id: id, name: name))
+    /// Audio ("audio") or subtitle ("sub") tracks; the answer arrives on the main thread.
+    func tracks(_ type: String, done: @escaping ([MpvTrack]) -> Void) {
+        guard phase == .loaded, let h = mpv else { done([]); return }
+        work.async { [weak self] in
+            var out: [MpvTrack] = []
+            if let self {
+                let n = Int(self.stringNow(h, "track-list/count") ?? "0") ?? 0
+                for i in 0..<max(0, n) where self.stringNow(h, "track-list/\(i)/type") == type {
+                    let id = Int(self.stringNow(h, "track-list/\(i)/id") ?? "") ?? (i + 1)
+                    let title = self.stringNow(h, "track-list/\(i)/title") ?? ""
+                    let lang = self.stringNow(h, "track-list/\(i)/lang") ?? ""
+                    var name = [title, lang.isEmpty ? "" : "(\(lang))"].filter { !$0.isEmpty }.joined(separator: " ")
+                    if name.isEmpty { name = "Track \(id)" }
+                    out.append(MpvTrack(id: id, name: name))
+                }
+            }
+            DispatchQueue.main.async { done(out) }
         }
-        return out
     }
     func selectAudio(_ id: Int) { setString("aid", String(id)) }
     func selectSubtitle(_ id: Int?) { setString("sid", id.map(String.init) ?? "no") }
 
-    func snapshot(to url: URL) -> Bool {
-        guard phase == .loaded else { return false }
-        return command("screenshot-to-file", [url.path, "video"]) >= 0
+    func snapshot(to url: URL, done: @escaping (Bool) -> Void) {
+        guard phase == .loaded else { done(false); return }
+        command("screenshot-to-file", [url.path, "video"], done: done)
     }
 }
 
