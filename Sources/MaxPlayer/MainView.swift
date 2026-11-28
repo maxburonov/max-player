@@ -156,14 +156,13 @@ struct MainView: View {
                 toolbar(overVideo: true)
                 Spacer(minLength: 0)
                 HStack(alignment: .bottom, spacing: 12) {
-                    VStack(spacing: 4) {
-                        WaveformView(compact: true).frame(height: 56)
-                        TimeRow()
+                    VStack(spacing: 2) {
+                        SeekBar()
                         TransportBar(embedded: true)
                     }
                     .padding(.horizontal, 18)
-                    .padding(.top, 14)
-                    .padding(.bottom, 8)
+                    .padding(.top, 10)
+                    .padding(.bottom, 6)
                     .glassRound(26)
                     if ui.showListInVideo {
                         PlaylistView(compact: true)
@@ -458,6 +457,22 @@ struct TimeRow: View {
             Text(timeString(clock.position)).fontWeight(.semibold)
             Spacer()
             Text(timeString(clock.position - player.duration)).foregroundStyle(.secondary)
+        }
+        .font(.system(size: 11.5).monospacedDigit())
+    }
+}
+
+/// Plain seek line for videos (no waveform there): time, slider, time left.
+struct SeekBar: View {
+    @EnvironmentObject var player: PlayerController
+    @EnvironmentObject var clock: PlaybackClock
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(timeString(clock.position)).fontWeight(.semibold).frame(minWidth: 44, alignment: .leading)
+            Slider(value: Binding(get: { player.duration > 0 ? min(1, max(0, clock.position / player.duration)) : 0 },
+                                  set: { player.seek(to: $0 * player.duration) }), in: 0...1)
+                .controlSize(.small)
+            Text(timeString(clock.position - player.duration)).foregroundStyle(.secondary).frame(minWidth: 48, alignment: .trailing)
         }
         .font(.system(size: 11.5).monospacedDigit())
     }
