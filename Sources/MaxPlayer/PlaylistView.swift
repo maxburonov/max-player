@@ -196,11 +196,6 @@ struct TrackRow: View {
             }
             Spacer(minLength: 6)
             if !compact {
-                Group {
-                    if playing { PlayingThumb(overview: m?.overview) }
-                    else { ThumbWave(overview: m?.overview, color: WaveColor.vividColor(player.colorIndex(for: track))) }
-                }
-                .frame(width: 180, height: 22)
                 Text(detail(m)).font(.system(size: 11.5)).foregroundStyle(.tertiary).frame(width: 96, alignment: .leading).lineLimit(1)
             }
             Text(m?.duration.map { timeString($0) } ?? "").font(.system(size: 12).monospacedDigit()).foregroundStyle(.secondary).frame(width: 46, alignment: .trailing)
