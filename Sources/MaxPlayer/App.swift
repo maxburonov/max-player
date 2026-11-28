@@ -115,11 +115,7 @@ struct PlayerCommands: Commands {
             Divider()
             Button("Edit Tags…") { if let c = player.current { ui.sheet = .tags(c) } }
                 .keyboardShortcut("i", modifiers: .command).disabled(player.current == nil)
-            Button("Convert…") {
-                let sel = player.visibleTracks.filter { player.selection.contains($0.id) }
-                let tracks = sel.isEmpty ? (player.current.map { [$0] } ?? []) : sel
-                if !tracks.isEmpty { ui.sheet = .converter(tracks) }
-            }
+            Button("Converter…") { ConverterWindowController.shared.show() }
             .keyboardShortcut("e", modifiers: .command)
             Button("Show in Finder") { if let c = player.current { player.reveal(c) } }
                 .keyboardShortcut("r", modifiers: .command).disabled(player.current == nil)

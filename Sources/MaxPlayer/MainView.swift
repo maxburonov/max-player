@@ -41,11 +41,9 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 }
 
 enum ActiveSheet: Identifiable {
-    case converter([Track])
     case tags(Track)
     var id: String {
         switch self {
-        case .converter: return "converter"
         case .tags(let t): return "tags-\(t.id)"
         }
     }
@@ -145,7 +143,6 @@ struct MainView: View {
         }
         .sheet(item: $ui.sheet) { sheet in
             switch sheet {
-            case .converter(let tracks): ConverterSheet(tracks: tracks).environmentObject(player)
             case .tags(let track): TagEditorSheet(track: track).environmentObject(player)
             }
         }

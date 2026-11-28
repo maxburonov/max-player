@@ -27,7 +27,7 @@ Nothing else has to be installed. The build downloads what the app needs and put
 - Speed 25–400% with or without keeping the pitch; pitch ±12 semitones.
 - 10-band equalizer with presets; volume normalization to a LUFS target.
 - Gapless playback and crossfade; the device can follow the sample rate of the file; exclusive device access.
-- Converter (WAV, AIFF, FLAC, ALAC, MP3, AAC, OGG, Opus), audio out of videos, tag and cover editing.
+- Converter in its own window: drop any number of files or folders (the playing track is not touched) (WAV, AIFF, FLAC, ALAC, MP3, AAC, OGG, Opus), audio out of videos, tag and cover editing.
 - Watched folders: new files in a folder appear in its playlist.
 - Video: audio waveform under the picture, frame stepping, snapshots, subtitle and audio track choice, Picture in Picture.
 - Mini player, sleep timer, media keys, editable keyboard shortcuts, update check from GitHub releases.

@@ -89,7 +89,7 @@ struct PlaylistView: View {
             Button("Watch a Folder…") { if let p = chooseFolder() { player.setWatchedFolder(pl.id, p) } }
         }
         Divider()
-        Button("Convert All…") { ui.sheet = .converter(pl.tracks) }.disabled(pl.tracks.isEmpty)
+        Button("Convert All…") { ConverterWindowController.shared.show(adding: pl.tracks.map { $0.url }) }.disabled(pl.tracks.isEmpty)
         Button("Remove All Tracks") { player.selectedPlaylist = pl.id; player.clearPlaylist() }.disabled(pl.tracks.isEmpty)
         Button("Delete Playlist", role: .destructive) { player.deletePlaylist(pl.id) }
     }
@@ -148,7 +148,7 @@ struct PlaylistView: View {
             }
             Divider()
             Button("Edit Tags…") { ui.sheet = .tags(first) }.disabled(tracks.count != 1)
-            Button("Convert…") { ui.sheet = .converter(tracks) }
+            Button("Convert…") { ConverterWindowController.shared.show(adding: tracks.map { $0.url }) }
             Menu("Colour") {
                 Button("Automatic") { player.setColor(nil, for: tracks) }
                 Divider()
