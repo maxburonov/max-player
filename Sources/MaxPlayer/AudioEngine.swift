@@ -157,6 +157,11 @@ final class AudioEngine {
         varispeed.bypass = true
         timePitch.bypass = true
         applyEQ()
+        // The first touch of outputNode makes the system build its "default device aggregate", and that announces a new
+        // audio device to every listener in the process. Once the built-in mpv has started it listens too, and its
+        // listener crashed on that announcement (crash report 2026-11-28, MKV first, then a WAV). Doing it here, before
+        // mpv exists, keeps the two apart. Skipped without an output device: AVAudioEngine raises an exception then.
+        if AudioDevices.defaultOutput() != 0 { _ = engine.outputNode }
         observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
             self?.configurationChanged()
         }
