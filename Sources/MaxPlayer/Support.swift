@@ -80,6 +80,16 @@ struct WaveColor {
         return NSColor(srgbRed: CGFloat((h >> 16) & 0xff) / 255, green: CGFloat((h >> 8) & 0xff) / 255, blue: CGFloat(h & 0xff) / 255, alpha: 1)
     }
     static func color(_ i: Int) -> Color { Color(nsColor: ns(i)) }
+    /// The same hue, brighter and fuller: the palette colours were made for clip backgrounds, on a dark window
+    /// they need more light to look rich.
+    static func vivid(_ i: Int) -> NSColor {
+        let c = ns(i).usingColorSpace(.deviceRGB) ?? ns(i)
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        c.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        if s < 0.25 { return NSColor(deviceHue: h, saturation: s, brightness: min(1, b * 1.25 + 0.08), alpha: 1) }   // the greys stay grey
+        return NSColor(deviceHue: h, saturation: min(1, s * 1.08 + 0.04), brightness: min(1, b * 1.22 + 0.1), alpha: 1)
+    }
+    static func vividColor(_ i: Int) -> Color { Color(nsColor: vivid(i)) }
 }
 
 // MARK: - Formatting

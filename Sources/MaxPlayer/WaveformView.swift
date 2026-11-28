@@ -67,7 +67,7 @@ final class WaveformNSView: NSView {
         let scale = window?.backingScaleFactor ?? 2
         let cols = max(2, Int(w * scale))
         if mn.count != cols { mn = [Float](repeating: 0, count: cols); mx = [Float](repeating: 0, count: cols) }
-        let rest = NSColor.labelColor.withAlphaComponent(0.28).cgColor
+        let rest = NSColor.labelColor.withAlphaComponent(0.24).cgColor
         let pos = p.clock.position
         let px = x(of: pos)
         let hasAudio = p.audio != nil
@@ -105,11 +105,19 @@ final class WaveformNSView: NSView {
             ctx.setFillColor(rest)
             ctx.fillPath()
             if px > 0 {
+                // played part: the colour, lighter towards the middle of the lane so the shape has depth
                 ctx.saveGState()
                 ctx.clip(to: CGRect(x: 0, y: top, width: min(w, px), height: laneH))
                 ctx.addPath(path)
-                ctx.setFillColor(color.cgColor)
-                ctx.fillPath()
+                ctx.clip()
+                let light = (color.blended(withFraction: 0.38, of: .white) ?? color).cgColor
+                let deep = (color.blended(withFraction: 0.12, of: .black) ?? color).cgColor
+                if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [deep, light, deep] as CFArray, locations: [0, 0.5, 1]) {
+                    ctx.drawLinearGradient(g, start: CGPoint(x: 0, y: top), end: CGPoint(x: 0, y: top + laneH), options: [])
+                } else {
+                    ctx.setFillColor(color.cgColor)
+                    ctx.fill(CGRect(x: 0, y: top, width: w, height: laneH))
+                }
                 ctx.restoreGState()
             }
         }
@@ -287,7 +295,7 @@ struct WaveformView: NSViewRepresentable {
     func updateNSView(_ v: WaveformNSView, context: Context) {
         _ = clock.position; _ = clock.peaksVersion          // redraw whenever the clock publishes
         v.player = player
-        v.color = player.accentNS
+        v.color = player.waveNS
         v.stereoSplit = stereoSplit && !compact
         v.showClipping = showClipping
         v.showMarkers = showMarkers
@@ -337,7 +345,7 @@ struct PlayingThumb: View {
     @EnvironmentObject var clock: PlaybackClock
     let overview: [Int8]?
     var body: some View {
-        ThumbWave(overview: overview, progress: player.duration > 0 ? clock.position / player.duration : 0, color: player.accent)
+        ThumbWave(overview: overview, progress: player.duration > 0 ? clock.position / player.duration : 0, color: Color(nsColor: player.waveNS))
     }
 }
 

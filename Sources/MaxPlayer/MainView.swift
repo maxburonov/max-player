@@ -121,11 +121,24 @@ struct MainView: View {
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var ui: UIState
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.colorScheme) private var scheme
+
+    /// Deep dark glass with a glow of the track colour, instead of flat grey.
+    @ViewBuilder private var backdrop: some View {
+        VisualEffect(material: .underWindowBackground, blending: .behindWindow)
+        if scheme == .dark {
+            Color(red: 0.05, green: 0.05, blue: 0.065).opacity(0.80)
+            RadialGradient(colors: [player.accent.opacity(0.34), .clear], center: UnitPoint(x: 0.08, y: 0.0), startRadius: 0, endRadius: 560)
+            RadialGradient(colors: [player.accent.opacity(0.16), .clear], center: UnitPoint(x: 1.0, y: 1.0), startRadius: 0, endRadius: 520)
+        } else {
+            Color(nsColor: .windowBackgroundColor).opacity(0.6)
+            RadialGradient(colors: [player.accent.opacity(0.20), .clear], center: UnitPoint(x: 0.08, y: 0.0), startRadius: 0, endRadius: 560)
+        }
+    }
 
     var body: some View {
         ZStack {
-            VisualEffect(material: .underWindowBackground, blending: .behindWindow)
-            Color(nsColor: .windowBackgroundColor).opacity(0.55)
+            backdrop
             if player.isVideo { videoLayout } else { audioLayout }
             toast
         }
@@ -381,8 +394,8 @@ struct HeroView: View {
         }
         .frame(width: 84, height: 84)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 1))
-        .shadow(color: .black.opacity(0.4), radius: 10, y: 5)
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 1))
+        .shadow(color: player.accent.opacity(0.45), radius: 16, y: 6)
     }
 
     @ViewBuilder private var facts: some View {

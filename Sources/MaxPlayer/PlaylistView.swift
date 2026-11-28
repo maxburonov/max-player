@@ -198,7 +198,7 @@ struct TrackRow: View {
             if !compact {
                 Group {
                     if playing { PlayingThumb(overview: m?.overview) }
-                    else { ThumbWave(overview: m?.overview, color: WaveColor.color(player.colorIndex(for: track))) }
+                    else { ThumbWave(overview: m?.overview, color: WaveColor.vividColor(player.colorIndex(for: track))) }
                 }
                 .frame(width: 180, height: 22)
                 Text(detail(m)).font(.system(size: 11.5)).foregroundStyle(.tertiary).frame(width: 96, alignment: .leading).lineLimit(1)
