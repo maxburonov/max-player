@@ -12,21 +12,28 @@ if ! command -v swift >/dev/null 2>&1; then
     read -n 1 -s -r -p "Press any key to close."; exit 1
 fi
 
-if ! command -v ffmpeg >/dev/null 2>&1 && [ ! -x /opt/homebrew/bin/ffmpeg ] && [ ! -x /usr/local/bin/ffmpeg ]; then
-    echo "ffmpeg was not found. Max Player works without it for WAV, AIFF, FLAC, MP3, AAC, MP4 and MOV;"
-    echo "MKV, OGG, WMA and others, converting and tag editing need it."
-    if command -v brew >/dev/null 2>&1; then
-        read -r -p "Install ffmpeg with Homebrew now? [y/N] " ans
-        if [ "$ans" = "y" ] || [ "$ans" = "Y" ]; then brew install ffmpeg || echo "ffmpeg was not installed; continuing without it."; fi
-    else
-        echo "To add it later:  brew install ffmpeg   (Homebrew: https://brew.sh)"
+# ffmpeg and ffprobe go inside the app (static builds from ffmpeg.martin-riedl.de), so nothing has to be installed.
+# They are downloaded once and kept in build/tools.
+ARCH=$(uname -m); [ "$ARCH" = "x86_64" ] && FARCH=amd64 || FARCH=arm64
+TOOLS="build/tools/$FARCH"; mkdir -p "$TOOLS"
+for T in ffmpeg ffprobe; do
+    if [ ! -x "$TOOLS/$T" ]; then
+        echo "== Downloading $T =="
+        if curl -fL --retry 3 -o "$TOOLS/$T.zip" "https://ffmpeg.martin-riedl.de/redirect/latest/macos/$FARCH/release/$T.zip" \
+           && /usr/bin/unzip -o -q "$TOOLS/$T.zip" -d "$TOOLS" && [ -f "$TOOLS/$T" ]; then
+            chmod +x "$TOOLS/$T"; rm -f "$TOOLS/$T.zip"
+            xattr -d com.apple.quarantine "$TOOLS/$T" 2>/dev/null || true
+        else
+            echo "$T could not be downloaded. The app is built without it (converting, tag editing and some audio formats will not work)."
+            rm -f "$TOOLS/$T" "$TOOLS/$T.zip"
+        fi
     fi
-fi
+done
 
 echo "== Core tests =="
 if ./Tests/run_core_tests.sh; then echo "Core tests passed."; else echo "Core tests FAILED (the build continues; please report this)."; fi
 
-echo "== Building (first time takes a few minutes) =="
+echo "== Building (the first time downloads the mpv libraries, a few hundred MB, and takes several minutes) =="
 LOG="build/build.log"; mkdir -p build
 set -o pipefail
 if ! swift build -c release 2>&1 | tee "$LOG"; then
@@ -43,6 +50,18 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/MaxPlayer"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 [ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+for T in ffmpeg ffprobe; do [ -x "$TOOLS/$T" ] && cp "$TOOLS/$T" "$APP/Contents/Resources/$T"; done
+
+# libraries the program loads at run time (if the mpv libraries were built as dynamic frameworks) travel with the app
+BINDIR="$(dirname "$BIN")"
+if otool -L "$BIN" | grep -q "@rpath"; then
+    mkdir -p "$APP/Contents/Frameworks"
+    for D in "$BINDIR" "$BINDIR/PackageFrameworks"; do
+        [ -d "$D" ] || continue
+        find "$D" -maxdepth 1 \( -name "*.framework" -o -name "*.dylib" \) -exec cp -R {} "$APP/Contents/Frameworks/" \;
+    done
+    install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP/Contents/MacOS/MaxPlayer" 2>/dev/null || true
+fi
 codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || echo "(ad-hoc signing skipped)"
 
 ZIP="build/Max Player $VERSION.zip"

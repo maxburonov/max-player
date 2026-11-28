@@ -7,8 +7,12 @@ A universal audio and video player for macOS (14 or newer) with real waveforms, 
 Double-click **`Build Max Player.command`**. It runs the core tests, builds the app with Swift (Xcode command line tools),
 puts `Max Player.app` and a zip into `build/`, and opens the app.
 
-`ffmpeg` is optional but recommended (`brew install ffmpeg`): macOS itself plays WAV, AIFF, CAF, FLAC, MP3, AAC/M4A, MP4 and MOV;
-ffmpeg adds MKV, WebM, AVI, OGG, Opus, WMA, APE and others, and is used for converting and for writing tags.
+Nothing else has to be installed. The build downloads what the app needs and puts it inside the app:
+
+- **mpv** (libmpv with FFmpeg, from [MPVKit](https://github.com/mpvkit/MPVKit), LGPL build) is linked into the program and plays
+  every video that is not MP4/MOV (MKV, WebM, AVI ...) directly;
+- **ffmpeg** and **ffprobe** (static builds from ffmpeg.martin-riedl.de) are copied into `Max Player.app/Contents/Resources`;
+  they read the audio formats macOS cannot (OGG, Opus, WMA, APE ...) and do the converting and tag writing.
 
 ## What it does
 
@@ -42,12 +46,14 @@ ffmpeg adds MKV, WebM, AVI, OGG, Opus, WMA, APE and others, and is used for conv
 
 A file is decoded once into a memory-mapped float cache (deleted when the file closes). The core renders from it:
 with volume at maximum, speed 100%, pitch 0, equalizer and normalization off and the monitor on Stereo, the samples are
-passed through unchanged. Video sound is played by AVPlayer (the equalizer, monitor modes and pitch do not apply to videos).
+passed through unchanged. Video sound is played by the video engine (AVPlayer for MP4/MOV, mpv for the rest); the equalizer,
+monitor modes and pitch do not apply to videos.
 
 ## Known limits of 0.1.0
 
 - No Quick Look extension (that needs an Xcode project with an app-extension target).
-- Separate `.srt` subtitle files are not read; subtitles inside the video file are.
+- Separate `.srt` subtitle files are read for videos played by mpv (same name, same folder), not for MP4/MOV.
+- Picture in Picture works for MP4/MOV only.
 - An update is downloaded to Downloads; replacing the app is done by hand.
 - Files with more than two channels are mixed down to stereo.
 - A/B comparison needs two files with the same sample rate.

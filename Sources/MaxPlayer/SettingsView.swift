@@ -387,8 +387,8 @@ private struct VideoPane: View {
                         if !ffmpegPath.isEmpty { Button("Automatic") { ffmpegPath = "" } }
                     }
                 }
-                Text("macOS itself plays MP4, MOV, WAV, AIFF, FLAC, MP3 and AAC. ffmpeg adds MKV, WebM, AVI, OGG, Opus, WMA and others, and is used for converting and for writing tags. Install: brew install ffmpeg")
-                    .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                Text("ffmpeg comes inside the app. It reads the audio formats macOS does not (OGG, Opus, WMA, APE ...) and does the converting and tag writing. Videos other than MP4 and MOV are played by the built-in mpv.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
     }

@@ -143,7 +143,14 @@ struct MainView: View {
 
     private var videoLayout: some View {
         ZStack {
-            VideoSurface(engine: player.video, onClick: { player.togglePlay() }, onDoubleClick: { MainWindow.shared.window?.toggleFullScreen(nil) })
+            if player.videoUsesMpv {
+                MpvSurface(engine: player.video.mpv, onClick: { player.togglePlay() }, onDoubleClick: { MainWindow.shared.window?.toggleFullScreen(nil) })
+            } else {
+                VideoSurface(engine: player.video, onClick: { player.togglePlay() }, onDoubleClick: { MainWindow.shared.window?.toggleFullScreen(nil) })
+            }
+            if player.loading {
+                ProgressView().controlSize(.large)
+            }
             if let prep = player.videoPrep {
                 VStack(spacing: 10) {
                     ProgressView(value: prep).frame(width: 240)
@@ -209,7 +216,9 @@ struct MainView: View {
             if overVideo {
                 VideoMenus()
                 GlassIconButton(symbol: "camera", help: "Save a snapshot of this frame") { player.saveSnapshot() }
-                GlassIconButton(symbol: "pip.enter", help: "Picture in Picture") { player.video.togglePiP() }
+                if !player.videoUsesMpv {
+                    GlassIconButton(symbol: "pip.enter", help: "Picture in Picture") { player.video.togglePiP() }
+                }
                 GlassIconButton(symbol: "list.bullet", help: "Show the playlist", active: ui.showListInVideo) { ui.showListInVideo.toggle() }
                 GlassIconButton(symbol: "arrow.up.left.and.arrow.down.right", help: "Full screen") { MainWindow.shared.window?.toggleFullScreen(nil) }
             }
@@ -261,36 +270,30 @@ struct MainView: View {
 /// Audio and subtitle track menus of the playing video.
 struct VideoMenus: View {
     @EnvironmentObject var player: PlayerController
-    @LocalState private var audioOptions: [AVMediaSelectionOptionBox] = []
-    @LocalState private var subtitleOptions: [AVMediaSelectionOptionBox] = []
+    @LocalState private var audioOptions: [VideoTrackChoice] = []
+    @LocalState private var subtitleOptions: [VideoTrackChoice] = []
 
     var body: some View {
         HStack(spacing: 10) {
             Menu {
-                ForEach(audioOptions) { o in Button(o.name) { Task { await player.video.select(o.option, .audible) } } }
-                if audioOptions.isEmpty { Text("One audio track") }
+                ForEach(audioOptions) { o in Button(o.name) { o.select() } }
+                if audioOptions.count < 2 { Text("One audio track") }
             } label: { Text("Audio").padding(.horizontal, 12).frame(height: 34).contentShape(Capsule()) }
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().glassCapsule()
             Menu {
-                Button("Off") { Task { await player.video.select(nil, .legible) } }
-                ForEach(subtitleOptions) { o in Button(o.name) { Task { await player.video.select(o.option, .legible) } } }
+                Button("Off") { Task { await player.video.subtitlesOff() } }
+                ForEach(subtitleOptions) { o in Button(o.name) { o.select() } }
+                if subtitleOptions.isEmpty { Text("No subtitles in this file") }
             } label: { Text("Subtitles").padding(.horizontal, 12).frame(height: 34).contentShape(Capsule()) }
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().glassCapsule()
         }
         .font(.system(size: 12.5))
         .task(id: player.videoReady) {
             guard player.videoReady else { audioOptions = []; subtitleOptions = []; return }
-            audioOptions = await player.video.options(.audible).map(AVMediaSelectionOptionBox.init)
-            subtitleOptions = await player.video.options(.legible).map(AVMediaSelectionOptionBox.init)
+            audioOptions = await player.video.trackChoices(subtitles: false)
+            subtitleOptions = await player.video.trackChoices(subtitles: true)
         }
     }
-}
-
-struct AVMediaSelectionOptionBox: Identifiable {
-    let id = UUID()
-    let option: AVMediaSelectionOption
-    var name: String { option.displayName }
-    init(_ o: AVMediaSelectionOption) { option = o }
 }
 
 // MARK: - Hero (cover, title, facts)

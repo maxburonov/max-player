@@ -17,7 +17,7 @@ enum FFmpeg {
     static var ffmpeg: String? { find("ffmpeg") }
     static var ffprobe: String? { find("ffprobe") }
     static var available: Bool { ffmpeg != nil }
-    static let installHint = "This needs ffmpeg. Install it once in Terminal:  brew install ffmpeg"
+    static let installHint = "ffmpeg is missing from the app. Build the app again with “Build Max Player.command” (it downloads ffmpeg and puts it inside the app)."
 
     struct Result { var status: Int32; var out: Data; var err: String }
     private final class ErrBox: @unchecked Sendable { let lock = NSLock(); var data = Data() }

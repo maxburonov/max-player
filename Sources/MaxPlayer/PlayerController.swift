@@ -34,6 +34,7 @@ final class PlayerController: ObservableObject {
     @Published var isVideo = false
     @Published var videoReady = false
     @Published var videoPrep: Double?
+    @Published var videoUsesMpv = false
     @Published var decoding = false
     // transport
     @Published var volume: Double = 1
@@ -108,7 +109,7 @@ final class PlayerController: ObservableObject {
         mc_player_set_crossfade(engine.player, prefs.double(forKey: K.crossfade))
         engine.onError = { [weak self] m in DispatchQueue.main.async { self?.message = m } }
         video.onEnded = { [weak self] in self?.trackEnded() }
-        video.player.volume = Float(volume * volume)
+        video.setVolume(Float(volume * volume))
 
         let t = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in self?.tick() }
         RunLoop.main.add(t, forMode: .common)
@@ -407,6 +408,12 @@ final class PlayerController: ObservableObject {
         if prefs.bool(forKey: K.rememberLoops) { loopA = meta[track.path]?.loopA; loopB = meta[track.path]?.loopB } else { loopA = nil; loopB = nil }
         mc_player_set_loop(engine.player, 0, 0, 0)
         artwork = nil
+        videoUsesMpv = false
+        // MKV, WebM, AVI ...: the built-in mpv plays them directly (no decoding pass, no conversion)
+        if isVideo, !MediaKind.nativeVideo.contains(track.url.pathExtension.lowercased()) {
+            startMpvVideo(track, start: start, autoplay: autoplay, token: token)
+            return
+        }
         loadArtwork(track, token)
         Task { @MainActor [weak self] in
             do {
@@ -421,6 +428,32 @@ final class PlayerController: ObservableObject {
                 self.failures += 1
                 if autoplay, self.failures < 4, let n = self.pickNext(wrap: false) { self.play(n) }
             }
+        }
+    }
+
+    private func startMpvVideo(_ track: Track, start: Double?, autoplay: Bool, token: Int) {
+        videoUsesMpv = true
+        var startPos = start ?? 0
+        if start == nil, prefs.bool(forKey: K.rememberPosition), let last = meta[track.path]?.lastPosition, last > 1 { startPos = last }
+        updateMeta(track.path) { $0.hasVideo = true }
+        video.loadMpv(track.url, start: startPos, autoplay: autoplay, keepPitch: prefs.bool(forKey: K.keepPitch)) { [weak self] ok in
+            guard let self, token == self.loadToken else { return }
+            self.loading = false
+            guard ok else {
+                self.message = "\(track.fileName): this video could not be opened."
+                self.failures += 1
+                if autoplay, self.failures < 4, let n = self.pickNext(wrap: false) { self.play(n) }
+                return
+            }
+            self.failures = 0
+            self.video.setVolume(Float(self.volume * self.volume))
+            self.videoReady = true
+            self.duration = self.video.duration
+            if self.duration > 0 { self.updateMeta(track.path) { $0.duration = self.duration } }
+            if startPos > 0 { self.clock.position = startPos }
+            if !prefs.bool(forKey: K.subtitlesOn) { self.video.mpv.selectSubtitle(nil) }
+            if autoplay { self.video.play(rate: self.speed); self.isPlaying = true }
+            self.updateNowPlaying()
         }
     }
 
@@ -452,6 +485,10 @@ final class PlayerController: ObservableObject {
         if start == nil, prefs.bool(forKey: K.rememberPosition), let last = meta[track.path]?.lastPosition, last > 1, last < duration - 5 { startPos = last }
         engine.setSpeed(speed, semitones: semitones, keepPitch: prefs.bool(forKey: K.keepPitch))
         if isVideo {
+            // the picture and its sound come from the video engine: no need to decode the whole audio track
+            job.cancel()
+            decodeDone = true
+            decoding = false
             prepareVideo(track, data, start: startPos, autoplay: autoplay, token: token)
         } else {
             engine.configure(rate: data.sampleRate)
@@ -467,7 +504,7 @@ final class PlayerController: ObservableObject {
         let begin: (URL, Bool) -> Void = { [weak self] url, temp in
             guard let self, token == self.loadToken else { if temp { try? FileManager.default.removeItem(at: url) }; return }
             self.video.load(url, temporary: temp, keepPitch: prefs.bool(forKey: K.keepPitch))
-            self.video.player.volume = Float(self.volume * self.volume)
+            self.video.setVolume(Float(self.volume * self.volume))
             if start > 0 { self.video.seek(start); self.clock.position = start }
             self.videoReady = true
             self.videoPrep = nil
@@ -519,6 +556,7 @@ final class PlayerController: ObservableObject {
                 let d = video.duration
                 if d > 0, abs(d - duration) > 0.05 { duration = d }
                 if loopOn, let a = loopA, let b = loopB, b > a, isPlaying, pos >= b { video.seek(a) }
+                video.pollEnded()
             }
             _ = mc_player_take_event(p)
         } else {
@@ -625,7 +663,7 @@ final class PlayerController: ObservableObject {
 
     private func nextUnanalysed() -> String? {
         for pl in playlists {
-            for t in pl.tracks where t.path != current?.path && !analysisFailed.contains(t.path) {
+            for t in pl.tracks where t.path != current?.path && !analysisFailed.contains(t.path) && !MediaKind.isVideo(t.url) {
                 let m = meta[t.path]
                 if let d = m?.duration, d > 3 * 3600 { continue }
                 let s = stamp(t.path)
@@ -823,7 +861,7 @@ final class PlayerController: ObservableObject {
         volume = max(0, min(1, v))
         let g = Float(volume * volume)
         mc_player_set_volume(engine.player, g)
-        video.player.volume = g
+        video.setVolume(g)
     }
     func setSpeed(_ s: Double) {
         speed = max(0.25, min(4.0, (s * 100).rounded() / 100))
@@ -996,6 +1034,16 @@ final class PlayerController: ObservableObject {
     func saveSnapshot() {
         guard isVideo, videoReady, let c = current else { return }
         let pos = clock.position
+        if video.usingMpv {
+            let jpg = (prefs.string(forKey: K.snapshotFormat) ?? "png") == "jpg"
+            var dir = URL(fileURLWithPath: prefs.string(forKey: K.snapshotFolder) ?? "")
+            if (prefs.string(forKey: K.snapshotFolder) ?? "").isEmpty || !FileManager.default.isWritableFile(atPath: dir.path) {
+                dir = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first ?? URL(fileURLWithPath: NSHomeDirectory())
+            }
+            let name = "\(c.fileName) \(timeString(pos).replacingOccurrences(of: ":", with: "-")).\(jpg ? "jpg" : "png")"
+            message = video.mpv.snapshot(to: dir.appendingPathComponent(name)) ? "Snapshot saved: \(name)" : "The snapshot could not be saved."
+            return
+        }
         Task { @MainActor [weak self] in
             guard let self, let cg = await self.video.snapshot() else { return }
             let rep = NSBitmapImageRep(cgImage: cg)
