@@ -63,6 +63,33 @@ final class UIState: ObservableObject {
 final class MainWindow {
     static let shared = MainWindow()
     weak var window: NSWindow?
+    private var lastVideoMode: Bool?
+
+    /// Audio opens compact, video opens large; each mode remembers the size the user gave it.
+    func applyMode(video: Bool) {
+        guard let w = window, !w.styleMask.contains(.fullScreen) else { lastVideoMode = video; return }
+        let d = UserDefaults.standard
+        func key(_ v: Bool) -> String { v ? "windowSizeVideo" : "windowSizeAudio" }
+        if let last = lastVideoMode {
+            if last == video { return }
+            d.set(NSStringFromSize(w.frame.size), forKey: key(last))          // remember the size of the mode we leave
+        }
+        lastVideoMode = video
+        var size = video ? NSSize(width: 1280, height: 760) : NSSize(width: 900, height: 600)
+        if let s = d.string(forKey: key(video)) { let saved = NSSizeFromString(s); if saved.width >= 600, saved.height >= 400 { size = saved } }
+        var f = w.frame
+        let top = f.maxY
+        f.size = size
+        f.origin.y = top - size.height                                        // keep the top-left corner where it is
+        if let screen = w.screen?.visibleFrame {
+            f.size.width = min(f.size.width, screen.width); f.size.height = min(f.size.height, screen.height)
+            if f.maxX > screen.maxX { f.origin.x = screen.maxX - f.width }
+            if f.minY < screen.minY { f.origin.y = screen.minY }
+            if f.minX < screen.minX { f.origin.x = screen.minX }
+        }
+        w.setFrame(f, display: true, animate: true)
+    }
+
     /// Brings the main window back (also after it was closed or hidden for the mini player).
     func show() {
         let w = window ?? NSApp.windows.first { $0.identifier?.rawValue.contains("main") == true && !($0 is NSPanel) }
@@ -83,6 +110,7 @@ struct WindowAccessor: NSViewRepresentable {
             w.backgroundColor = .clear
             w.isMovableByWindowBackground = false
             w.setFrameAutosaveName("MaxPlayerMain")
+            MainWindow.shared.applyMode(video: PlayerController.shared.isVideo)
         }
         return v
     }
@@ -114,6 +142,7 @@ struct MainView: View {
             }
         }
         .tint(player.accent)
+        .onChange(of: player.isVideo) { _, video in MainWindow.shared.applyMode(video: video) }
     }
 
     // MARK: audio
