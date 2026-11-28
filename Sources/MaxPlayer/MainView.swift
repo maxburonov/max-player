@@ -87,7 +87,7 @@ final class MainWindow {
             if f.minY < screen.minY { f.origin.y = screen.minY }
             if f.minX < screen.minX { f.origin.x = screen.minX }
         }
-        w.setFrame(f, display: true, animate: true)
+        w.setFrame(f, display: true, animate: false)       // no animation: the video output must not start while the window is still growing
     }
 
     /// Brings the main window back (also after it was closed or hidden for the mini player).

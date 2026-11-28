@@ -103,6 +103,7 @@ final class MpvEngine {
                     DispatchQueue.main.async {
                         guard self.phase == .opening || self.phase == .starting else { return }
                         self.phase = .loaded
+                        self.surfaceResized()
                         if self.pendingStart > 0 { self.seek(self.pendingStart) }
                         self.onLoaded?()
                     }
@@ -166,7 +167,25 @@ final class MpvEngine {
         }
         return true
     }
+    /// The Metal layer changed size. mpv builds its swapchain once and did not follow a window that was still growing
+    /// (the picture stayed small in a corner), so a moment after the size has settled the video output is rebuilt
+    /// by switching the video track off and on again; the position is kept.
+    private var kickWork: DispatchWorkItem?
+    func surfaceResized() {
+        kickWork?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            guard let self, self.phase == .loaded, let h = self.mpv else { return }
+            self.work.async {
+                mpv_set_property_string(h, "vid", "no")
+                mpv_set_property_string(h, "vid", "auto")
+            }
+        }
+        kickWork = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: item)
+    }
+
     func unload() {
+        kickWork?.cancel()
         guard mpv != nil, phase != .idle else { return }
         phase = .idle
         command("stop")
@@ -240,6 +259,8 @@ final class MpvLayerView: NSView {
     private let metal: MpvMetalLayer
     var onClick: (() -> Void)?
     var onDoubleClick: (() -> Void)?
+    var onResized: (() -> Void)?
+    private var lastSize = CGSize.zero
 
     init(layer metal: MpvMetalLayer) {
         self.metal = metal
@@ -257,6 +278,10 @@ final class MpvLayerView: NSView {
         metal.contentsScale = scale
         metal.drawableSize = CGSize(width: bounds.width * scale, height: bounds.height * scale)
         CATransaction.commit()
+        if abs(bounds.width - lastSize.width) > 1.5 || abs(bounds.height - lastSize.height) > 1.5 {
+            lastSize = bounds.size
+            onResized?()
+        }
     }
     override func layout() { super.layout(); fit() }
     override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); fit() }
@@ -274,10 +299,12 @@ struct MpvSurface: NSViewRepresentable {
         let v = MpvLayerView(layer: engine.layer)
         v.onClick = onClick
         v.onDoubleClick = onDoubleClick
+        v.onResized = { [weak engine] in engine?.surfaceResized() }
         return v
     }
     func updateNSView(_ v: MpvLayerView, context: Context) {
         v.onClick = onClick
         v.onDoubleClick = onDoubleClick
+        v.onResized = { [weak engine] in engine?.surfaceResized() }
     }
 }
