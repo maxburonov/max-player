@@ -214,8 +214,8 @@ struct TransportButtons: View {
             ControlIcon(name: "backward.fill", help: "Previous", size: iconSize + 3) { player.previous() }
             PlayButton(diameter: playSize, glow: glow).padding(.horizontal, glow ? 8 : 4)
             ControlIcon(name: "forward.fill", help: "Next", size: iconSize + 3) { player.next() }
-            ControlIcon(name: player.repeatMode == 2 ? "repeat.1" : "repeat", active: player.repeatMode != 0, size: iconSize,
-                        help: player.repeatMode == 0 ? "Repeat: off" : player.repeatMode == 1 ? "Repeat: playlist" : "Repeat: this track") { player.cycleRepeat() }
+            ControlIcon(name: player.repeatMode == 2 ? "repeat.1" : "repeat", active: player.repeatMode != 0,
+                        help: player.repeatMode == 0 ? "Repeat: off" : player.repeatMode == 1 ? "Repeat: playlist" : "Repeat: this track", size: iconSize) { player.cycleRepeat() }
         }
     }
 }
