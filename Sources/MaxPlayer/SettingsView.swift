@@ -134,8 +134,8 @@ private struct PlaybackPane: View {
                 Picker("When the playlist ends", selection: $afterPlaylist) {
                     Text("Stop").tag(0); Text("Start again").tag(1)
                 }
-                Picker("Opened files go to", selection: $openIn) {
-                    Text("The current playlist").tag(0); Text("A new playlist").tag(1)
+                Picker("Opened files", selection: $openIn) {
+                    Text("Replace the playlist").tag(0); Text("Are added to the playlist").tag(2); Text("Go to a new playlist").tag(1)
                 }
             }
             Section("Loudness") {

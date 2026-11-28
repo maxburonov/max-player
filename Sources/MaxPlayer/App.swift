@@ -51,7 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        PlayerController.shared.add(urls: urls, play: true)
+        PlayerController.shared.open(urls: urls)
         if !MiniPanelController.shared.isVisible { MainWindow.shared.show() }
     }
 

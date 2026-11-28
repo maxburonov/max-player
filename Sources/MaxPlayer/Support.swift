@@ -11,7 +11,7 @@ enum K {
     // playback
     static let gapless = "gapless", crossfade = "crossfade", rememberPosition = "rememberPosition"
     static let afterPlaylist = "afterPlaylist"          // 0 stop, 1 repeat playlist
-    static let openIn = "openIn"                        // 0 current playlist, 1 new playlist
+    static let openIn = "openIn"                        // 0 replace the playlist, 1 new playlist, 2 add to the playlist
     static let normalization = "normalization"          // 0 off, else target LUFS (-14, -16, -23)
     static let showLoudness = "showLoudness", preventClipping = "preventClipping"
     static let keepPitch = "keepPitch", speedStep = "speedStep", seekStep = "seekStep"

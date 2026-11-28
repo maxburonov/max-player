@@ -205,7 +205,21 @@ final class PlayerController: ObservableObject {
         p.canChooseFiles = true
         p.prompt = "Open"
         guard p.runModal() == .OK else { return }
-        add(urls: p.urls, play: true)
+        open(urls: p.urls)
+    }
+
+    /// Files opened from Finder or the Open panel. By default they take the place of what was in the playlist
+    /// (Settings > Playback > "Opened files"); dropping files onto the window always adds.
+    func open(urls: [URL]) {
+        let files = mediaFiles(in: urls, recursive: prefs.bool(forKey: K.includeSubfolders),
+                               audio: prefs.bool(forKey: K.addAudio), video: prefs.bool(forKey: K.addVideo))
+        guard !files.isEmpty else { return }
+        if prefs.integer(forKey: K.openIn) == 0, let i = playlistIndex, playlists[i].watchedFolder == nil {
+            playlists[i].tracks.removeAll()
+            selection.removeAll()
+            invalidateNext()
+        }
+        add(urls: urls, play: true)
     }
 
     func add(urls: [URL], to playlist: UUID? = nil, play: Bool) {
