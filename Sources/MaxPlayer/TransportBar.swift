@@ -291,6 +291,25 @@ struct TransportBar: View {
     private var divider: some View { Rectangle().fill(Color.primary.opacity(0.14)).frame(width: 1, height: 26).padding(.horizontal, 7) }
 }
 
+/// A check box drawn by us (the system one did not show up in the popovers).
+struct CheckRow: View {
+    @EnvironmentObject var player: PlayerController
+    let title: String
+    @Binding var isOn: Bool
+    var body: some View {
+        Button { isOn.toggle() } label: {
+            HStack(spacing: 8) {
+                Image(systemName: isOn ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 15))
+                    .foregroundStyle(isOn ? player.accent : Color.secondary)
+                Text(title)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 struct SpeedPopover: View {
     @EnvironmentObject var player: PlayerController
     @AppStorage(K.keepPitch) private var keepPitch = true
@@ -304,8 +323,7 @@ struct SpeedPopover: View {
                     Button(String(format: "%g×", v)) { player.setSpeed(v) }.controlSize(.small)
                 }
             }
-            Toggle("Keep the pitch when the speed changes", isOn: Binding(get: { keepPitch }, set: { keepPitch = $0; player.applySpeed() }))
-                .toggleStyle(.checkbox)
+            CheckRow(title: "Keep the pitch when the speed changes", isOn: Binding(get: { keepPitch }, set: { keepPitch = $0; prefs.set($0, forKey: K.keepPitch); player.applySpeed() }))
             if !player.isVideo {
                 Divider()
                 HStack { Text("Pitch").fontWeight(.semibold); Spacer(); Text(String(format: "%+.0f semitones", player.semitones)).monospacedDigit() }
@@ -332,8 +350,7 @@ struct SleepPopover: View {
                     Button("\(m) min") { player.setSleep(minutes: m) }.controlSize(.small)
                 }
             }
-            Toggle("Stop after the current track", isOn: Binding(get: { player.stopAfterCurrent }, set: { player.stopAfterCurrent = $0; player.invalidateNext(); player.prepareNext() }))
-                .toggleStyle(.checkbox)
+            CheckRow(title: "Stop after the current track", isOn: Binding(get: { player.stopAfterCurrent }, set: { player.stopAfterCurrent = $0; player.invalidateNext(); player.prepareNext() }))
             Button("Turn Off") { player.setSleep(minutes: nil); player.stopAfterCurrent = false }.controlSize(.small)
                 .disabled(player.sleepUntil == nil && !player.stopAfterCurrent)
         }
