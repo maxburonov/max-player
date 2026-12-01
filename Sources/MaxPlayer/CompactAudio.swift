@@ -27,7 +27,7 @@ struct CompactAudioView: View {
                     if player.current != nil { LevelMeter().frame(height: 50) }
                 }
                 MarkerBar()
-                TransportButtons(playSize: 66, iconSize: 20, glow: true)
+                TransportButtons(playSize: 56, spacing: 10, iconSize: 17, bare: true)
                 HStack(spacing: 9) {
                     LoopMenu()
                     SpeedChip()
@@ -35,7 +35,8 @@ struct CompactAudioView: View {
                     SleepButton()
                 }
                 HStack(spacing: 8) {
-                    VolumeControl(width: nil)
+                    VolumePill(width: 150)
+                    Spacer(minLength: 0)
                     OutputButton(maxWidth: 170)
                 }
             }

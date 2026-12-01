@@ -14,8 +14,8 @@ struct ControlChip: View {
             .foregroundStyle(active ? Color.white : Color.primary)
             .padding(.horizontal, 13)
             .frame(height: 28)
-            .background(Capsule().fill(active ? player.accent : Color.primary.opacity(0.16)))
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5))
+            .background(Capsule().fill(active ? player.accent : Color.primary.opacity(0.12)))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5))
             .shadow(color: active ? player.accent.opacity(0.45) : .clear, radius: 6, y: 1)
             .contentShape(Capsule())
     }
@@ -28,12 +28,13 @@ struct ControlIcon: View {
     var active = false
     var help = ""
     var size: CGFloat = 13.5
+    var dim = false                         // a secondary button: quieter than the main ones
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             Image(systemName: name)
                 .font(.system(size: size, weight: .bold))
-                .foregroundStyle(active ? player.accent : Color.primary)
+                .foregroundStyle(active ? player.accent : Color.primary.opacity(dim ? 0.55 : 1))
                 .frame(width: size + 20, height: 38)
                 .contentShape(Rectangle())
         }
@@ -47,7 +48,23 @@ struct PlayButton: View {
     @EnvironmentObject var player: PlayerController
     var diameter: CGFloat = 44
     var glow = false                        // a ring and a soft light in the track colour
+    var bare = false                        // no disc: a big plain glyph with a soft light in the track colour
     var body: some View {
+        if bare { bareButton } else { discButton }
+    }
+    private var bareButton: some View {
+        Button { player.togglePlay() } label: {
+            Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                .font(.system(size: diameter * 0.72, weight: .bold))
+                .foregroundStyle(Color.primary)
+                .shadow(color: player.accent.opacity(0.6), radius: 12)
+                .frame(width: diameter, height: diameter)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .opacity(player.loading ? 0.5 : 1)
+    }
+    private var discButton: some View {
         Button { player.togglePlay() } label: {
             Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                 .font(.system(size: diameter * 0.39, weight: .bold))
@@ -130,9 +147,11 @@ struct SleepButton: View {
         let on = player.sleepUntil != nil || player.stopAfterCurrent
         Button { showSleep.toggle() } label: {
             Image(systemName: on ? "moon.fill" : "moon")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(on ? player.accent : Color.primary.opacity(0.8))
-                .frame(width: 30, height: 34).contentShape(Rectangle())
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(on ? player.accent : Color.primary.opacity(0.85))
+                .frame(width: 38, height: 28)
+                .background(Capsule().fill(on ? player.accent.opacity(0.22) : Color.primary.opacity(0.12)))
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain).help("Sleep timer")
         .popover(isPresented: $showSleep, arrowEdge: .top) { SleepPopover().environmentObject(player) }
@@ -177,6 +196,30 @@ struct AccentSlider: View {
     }
 }
 
+/// A chunky capsule volume control: the track colour fills it from the left, the speaker sits inside.
+struct VolumePill: View {
+    @EnvironmentObject var player: PlayerController
+    var width: CGFloat = 150
+    var body: some View {
+        GeometryReader { g in
+            let w = max(1, g.size.width)
+            let x = CGFloat(min(1, max(0, player.volume))) * w
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.primary.opacity(0.16))
+                Rectangle().fill(player.accent).frame(width: x)
+                    .shadow(color: player.accent.opacity(0.5), radius: 6)
+                Image(systemName: player.volume <= 0.001 ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.white).padding(.leading, 11)
+            }
+            .clipShape(Capsule())
+            .contentShape(Capsule())
+            .gesture(DragGesture(minimumDistance: 0).onChanged { v in player.setVolume(Double(min(1, max(0, v.location.x / w)))) })
+        }
+        .frame(width: width, height: 28)
+        .help("Volume")
+    }
+}
+
 struct OutputButton: View {
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var ui: UIState
@@ -188,7 +231,7 @@ struct OutputButton: View {
                 Image(systemName: "hifispeaker")
                 Text(label).lineLimit(1)
             }
-            .font(.system(size: 12, weight: .medium)).foregroundStyle(Color.primary.opacity(0.78)).frame(maxWidth: maxWidth).contentShape(Rectangle())
+            .font(.system(size: 12, weight: .medium)).foregroundStyle(Color.primary.opacity(0.55)).frame(maxWidth: maxWidth).contentShape(Rectangle())
         }
         .buttonStyle(.plain).help("Audio output")
     }
@@ -208,14 +251,15 @@ struct TransportButtons: View {
     var spacing: CGFloat = 0
     var iconSize: CGFloat = 14.5
     var glow = false
+    var bare = false                        // big glyphs without a disc: play is the loudest, shuffle and repeat the quietest
     var body: some View {
         HStack(spacing: spacing) {
-            ControlIcon(name: "shuffle", active: player.shuffle, help: "Shuffle", size: iconSize) { player.toggleShuffle() }
-            ControlIcon(name: "backward.fill", help: "Previous", size: iconSize + 3) { player.previous() }
-            PlayButton(diameter: playSize, glow: glow).padding(.horizontal, glow ? 8 : 4)
-            ControlIcon(name: "forward.fill", help: "Next", size: iconSize + 3) { player.next() }
+            ControlIcon(name: "shuffle", active: player.shuffle, help: "Shuffle", size: iconSize, dim: bare) { player.toggleShuffle() }
+            ControlIcon(name: "backward.fill", help: "Previous", size: bare ? iconSize + 9 : iconSize + 3) { player.previous() }
+            PlayButton(diameter: playSize, glow: glow, bare: bare).padding(.horizontal, bare ? 4 : (glow ? 8 : 4))
+            ControlIcon(name: "forward.fill", help: "Next", size: bare ? iconSize + 9 : iconSize + 3) { player.next() }
             ControlIcon(name: player.repeatMode == 2 ? "repeat.1" : "repeat", active: player.repeatMode != 0,
-                        help: player.repeatMode == 0 ? "Repeat: off" : player.repeatMode == 1 ? "Repeat: playlist" : "Repeat: this track", size: iconSize) { player.cycleRepeat() }
+                        help: player.repeatMode == 0 ? "Repeat: off" : player.repeatMode == 1 ? "Repeat: playlist" : "Repeat: this track", size: iconSize, dim: bare) { player.cycleRepeat() }
         }
     }
 }
