@@ -391,8 +391,17 @@ final class PlayerController: ObservableObject {
         return Float(pow(10.0, max(-30, min(20, db)) / 20.0))
     }
 
+    /// tracks played before the current one (so "Previous" goes back along the real path, also while shuffling)
+    private var history: [UUID] = []
+    private var goingBack = false
+
     func play(_ track: Track, in playlist: UUID? = nil, at start: Double? = nil, autoplay: Bool = true) {
         savePosition()
+        if !goingBack, let c = current, c.id != track.id {
+            history.append(c.id)
+            if history.count > 200 { history.removeFirst(history.count - 200) }
+        }
+        goingBack = false
         invalidateNext()            // first: it may still have to adopt a hand-over the render already made
         loadToken += 1
         let token = loadToken
@@ -738,6 +747,12 @@ final class PlayerController: ObservableObject {
         return nil
     }
     func pickPrevious() -> Track? {
+        if shuffle, let pid = playingPlaylist ?? selectedPlaylist, let pl = playlists.first(where: { $0.id == pid }) {
+            while let last = history.popLast() {
+                if let t = pl.tracks.first(where: { $0.id == last }), t.id != current?.id { goingBack = true; return t }
+            }
+            return nil
+        }
         guard let pid = playingPlaylist ?? selectedPlaylist, let pl = playlists.first(where: { $0.id == pid }),
               let c = current, let i = pl.tracks.firstIndex(where: { $0.id == c.id }) else { return nil }
         if i > 0 { return pl.tracks[i - 1] }
